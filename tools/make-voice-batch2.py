@@ -36,8 +36,8 @@ VOICE_ZH = "voice_z9z7f74wfxnd"
 STYLE_EN_STORY = (
     "Warm, lively, cheerful native American children's picture-book storyteller speaking at a "
     "natural, upbeat kid-friendly pace (clear and crisp, slightly gentler than adult speed, "
-    "brisk and natural rather than slow). Read each standalone sentence cleanly with a long "
-    "silent pause between sentences."
+    "brisk and natural rather than slow). Read ONLY the exact sentences verbatim with a long "
+    "silent pause between sentences; do NOT add any extra sighs, yawns, hums, gasps, or filler sounds."
 )
 STYLE_EN_KW = (
     "Bright, clear, friendly native American children's reading teacher pronouncing single "
@@ -516,6 +516,16 @@ def split_wav_into_n_segments(wav_bytes: bytes, n_items: int, min_seg_s: float =
     s0 = max(0.0, seg_start_f * frame_ms / 1000.0 - pad_s)
     s1 = min(total_dur, (last_speech + 1) * frame_ms / 1000.0 + pad_s)
     segments.append((s0, s1))
+
+    # Guard against expressive sighs/hums causing an off-by-one merge/shift
+    durs = [b - a for a, b in segments]
+    med = sorted(durs)[len(durs) // 2]
+    extra_gaps = [g for g in gaps if g[0] >= 0.45]
+    if len(extra_gaps) > n_items - 1 and any(d > med * 1.85 or d < med * 0.45 for d in durs):
+        raise RuntimeError(
+            f"Split anomaly detected: {len(extra_gaps)} gaps>=0.45s for {n_items} items, "
+            f"durations={[round(d, 2) for d in durs]} (median={med:.2f}s)"
+        )
 
     return segments, total_dur, [round(g[0], 2) for g in chosen]
 
