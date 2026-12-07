@@ -4,7 +4,7 @@ try {
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
 } catch (_) {}
 
-const ASSET_VER = '20261207c';
+const ASSET_VER = '20261207d';
 const SR = 22050;
 let audioEl = new Audio();
 audioEl.preload = 'auto';
@@ -243,12 +243,13 @@ function addTone(d, [f, st, len, vol, wave = 'sine', f2 = 0], wrap = false) {
     if (k >= n && !wrap) break;
     ph += (f2 ? f + (f2 - f) * i / L : f) / SR;
     const x = ph % 1;
-    const v = wave === 'tri'
-      ? 4 * Math.abs(x - 0.5) - 1
-      : wave === 'sq'
-        ? (x < 0.5 ? 0.55 : -0.55)
-        : Math.sin(2 * Math.PI * ph);
-    const env = Math.min(1, i / (SR * 0.008)) * Math.pow(1 - i / L, 1.6);
+    let v;
+    if (wave === 'tri') v = 4 * Math.abs(x - 0.5) - 1;
+    else if (wave === 'sq') v = x < 0.5 ? 0.55 : -0.55;
+    else if (wave === 'pulse') v = x < 0.28 ? 0.52 : -0.52;
+    else if (wave === 'marimba') v = Math.sin(2 * Math.PI * ph) + 0.28 * Math.sin(4 * Math.PI * ph) * Math.exp(-i / (SR * 0.06));
+    else v = Math.sin(2 * Math.PI * ph);
+    const env = Math.min(1, i / (SR * 0.008)) * Math.pow(1 - i / L, 1.45);
     d[k % n] += v * vol * env;
   }
 }
@@ -321,53 +322,171 @@ export function playSfx(name) {
   } catch (_) {}
 }
 
-// Gentle cozy sunlit storybook waltz / music-box BGM for the home screen
+// Bright, catchy 32-bar G-Major children's picture-book theme song (116 BPM, ~66s seamless loop)
+// Structure: A (sunny hook) -> B (lyrical breather with warm strings) -> A' (hook + sparkling bells) -> C (uplifting chorus + turnaround fill)
 function makeBgmSamples() {
-  const beat = 60 / 104;
+  const beat = 60 / 116;
   const e = beat / 2;
-  const bars = 16;
+  const bars = 32;
   const n = Math.round(SR * beat * 4 * bars);
   const d = new Float32Array(n);
   const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 
-  const mel = [
-    [72, 2], [76, 2], [79, 3], [76, 1], [77, 2], [76, 2], [74, 4],
-    [71, 2], [74, 2], [79, 3], [74, 1], [76, 2], [74, 2], [72, 4],
-    [72, 2], [76, 2], [81, 3], [79, 1], [77, 2], [76, 2], [74, 4],
-    [74, 2], [76, 2], [79, 2], [74, 2], [72, 6], [0, 2],
-    [76, 2], [79, 2], [84, 3], [81, 1], [79, 2], [76, 2], [77, 4],
-    [74, 2], [77, 2], [81, 3], [79, 1], [76, 2], [74, 2], [72, 4],
-    [69, 2], [72, 2], [77, 3], [76, 1], [74, 2], [72, 2], [71, 4],
-    [72, 2], [74, 2], [76, 2], [79, 2], [76, 4], [74, 4],
+  // Melody format: [midiNote (0 = rest), durationInEighths] — 64 eighths (8 bars) per section
+  // G Major scale: G4=67, A4=69, B4=71, C5=72, D5=74, E5=76, F#5=78, G5=79, A5=81, B5=83
+  const secA = [
+    // Bar 1-2: G -> D  ("Sun-ny morn-ing, o-pen up the book!")
+    [74, 1], [76, 1], [79, 2], [74, 1], [71, 1], [74, 2],
+    [76, 1], [74, 1], [72, 1], [71, 1], [69, 3], [0, 1],
+    // Bar 3-4: Em -> C -> D
+    [71, 1], [72, 1], [74, 2], [79, 1], [76, 1], [74, 2],
+    [72, 1], [74, 1], [76, 2], [74, 3], [0, 1],
+    // Bar 5-6: G -> Em (bouncy climb up to high B!)
+    [79, 2], [74, 1], [76, 1], [79, 1], [81, 1], [83, 2],
+    [81, 1], [79, 1], [76, 2], [74, 3], [0, 1],
+    // Bar 7-8: C -> D -> G (happy cadence)
+    [72, 1], [76, 1], [79, 2], [78, 1], [76, 1], [74, 2],
+    [71, 2], [69, 2], [67, 3], [0, 1],
   ];
-  let t = 0;
-  for (const [m, l] of mel) {
-    if (m) {
-      addTone(d, [mf(m), t * e, e * (l + 0.8), 0.14, 'sine'], true);
-      addTone(d, [mf(m + 12), t * e, e * 0.9, 0.035, 'sine'], true);
-    }
-    t += l;
-  }
 
-  const chords = [
-    [48, 4], [53, 4], [43, 4], [48, 4],
-    [48, 4], [45, 3], [50, 3], [43, 4],
-    [48, 4], [53, 4], [50, 3], [48, 4],
-    [41, 4], [43, 4], [48, 4], [43, 4],
+  const secB = [
+    // Bar 9-12: C -> G -> Am -> D (warm floating lyrical contrast)
+    [76, 2], [79, 2], [81, 3], [79, 1],
+    [79, 2], [76, 1], [74, 1], [71, 4],
+    [72, 2], [74, 2], [76, 2], [74, 1], [72, 1],
+    [74, 6], [0, 2],
+    // Bar 13-16: Em -> C -> Am -> D (rising into the return of A')
+    [76, 1], [79, 1], [83, 2], [81, 2], [79, 2],
+    [76, 2], [72, 2], [76, 2], [79, 2],
+    [81, 2], [79, 1], [76, 1], [74, 2], [72, 2],
+    [74, 4], [76, 2], [78, 2],
   ];
+
+  const secC = [
+    // Bar 25-28: C -> D -> G -> Em (joyful uplifting finale chorus)
+    [79, 2], [76, 2], [79, 1], [81, 1], [83, 2],
+    [81, 2], [78, 2], [74, 4],
+    [79, 1], [81, 1], [83, 2], [86, 2], [83, 2],
+    [79, 6], [0, 2],
+    // Bar 29-32: C -> Am -> D -> G/D turnaround right back into Bar 1!
+    [76, 2], [79, 2], [81, 2], [79, 2],
+    [76, 2], [72, 2], [74, 2], [76, 2],
+    [74, 2], [71, 2], [74, 2], [79, 2],
+    [81, 2], [78, 1], [76, 1], [74, 1], [71, 1], [72, 1], [74, 1],
+  ];
+
+  // Lead voice: crisp warm pulse + gentle marimba harmonic body so the hook is vivid & cheerful
+  let t = 0;
+  [secA, secB, secA, secC].forEach((sec, si) => {
+    const isB = si === 1;
+    for (const [m, len] of sec) {
+      if (m) {
+        const dur = e * (len + 0.55);
+        addTone(d, [mf(m), t * e, dur, isB ? 0.11 : 0.135, 'pulse'], true);
+        addTone(d, [mf(m), t * e, dur * 1.1, isB ? 0.095 : 0.11, 'marimba'], true);
+      }
+      t += len;
+    }
+  });
+
+  // Chord progression per bar: [rootMidi, thirdInterval (4=maj, 3=min)]
+  // G=55, D=50, Em=52, C=48, Am=45
+  const cA = [[55, 4], [50, 4], [52, 3], [48, 4], [55, 4], [52, 3], [48, 4], [55, 4]];
+  const cB = [[48, 4], [55, 4], [45, 3], [50, 4], [52, 3], [48, 4], [45, 3], [50, 4]];
+  const cC = [[48, 4], [50, 4], [55, 4], [52, 3], [48, 4], [45, 3], [55, 4], [50, 4]];
+  const allChords = [...cA, ...cB, ...cA, ...cC];
+
+  // Soft warm string pad for B & C sections
+  const addPad = (m, t0, len, vol) => {
+    const f = mf(m);
+    const s0 = Math.round(t0 * SR);
+    const L = Math.round(len * SR);
+    const at = SR * 0.3;
+    const rl = SR * 0.4;
+    const w = (2 * Math.PI * f) / SR;
+    for (let i = 0; i < L; i++) {
+      const env = Math.min(1, i / at, (L - i) / rl);
+      d[(s0 + i) % n] += (Math.sin(w * i) + 0.65 * Math.sin(w * 1.0035 * i)) * vol * env;
+    }
+  };
+
+  // Crisp light hand-clap
+  const addClap = (t0, vol) => {
+    const s0 = Math.round(t0 * SR);
+    let lp = 0;
+    for (let j = 0; j < SR * 0.075; j++) {
+      const x = rnd() * 2 - 1;
+      lp += (x - lp) * 0.58;
+      d[(s0 + j) % n] += (x - lp) * vol * Math.exp(-j / (SR * 0.017));
+    }
+  };
+
   const arp = [0, 7, 12, 16, 19, 16, 12, 7];
-  chords.forEach(([r, th], b) => {
+  allChords.forEach(([r, th], b) => {
     const t0 = b * 4 * beat;
+    const sec = b >> 3; // 0=A, 1=B, 2=A', 3=C
+    const light = sec === 1;
+
+    // Bouncy arpeggio accompaniment
     arp.forEach((step, k) => {
       const note = r + (step === 16 ? 12 + th : step);
-      addTone(d, [mf(note), t0 + k * e, e * 1.9, 0.04, 'tri'], true);
+      addTone(d, [mf(note), t0 + k * e, e * 1.75, light ? 0.032 : 0.044, 'tri'], true);
     });
-    addTone(d, [mf(r - 12), t0, beat * 2.2, 0.14, 'sine'], true);
+
+    // Warm pads in B and C
+    if (sec === 1 || sec === 3) {
+      [0, th, 7].forEach(iv => addPad(r + 12 + iv, t0, beat * 4 + 0.2, 0.018));
+    }
+
+    // Walking bouncy triangle bass on beats 1 & 3 (+ octave hop on 4-and in A' & C)
+    [0, 2].forEach(q => addTone(d, [mf(r - 12), t0 + q * beat, beat * 1.15, light ? 0.19 : 0.25, 'tri'], true));
+    if (sec >= 2) {
+      addTone(d, [mf(r), t0 + 3.5 * beat, e * 1.1, 0.13, 'tri'], true);
+    }
+
+    // Ukulele-like offbeat chord strums on beats 2 & 4
+    [1, 3].forEach(q => {
+      [0, th, 7].forEach(iv => addTone(d, [mf(r + 12 + iv), t0 + q * beat, beat * 0.45, 0.045, 'sine'], true));
+    });
+
+    // Soft kick drum (beats 1 & 3, lighter in B)
+    (light ? [0] : [0, 2]).forEach(q => addTone(d, [145, t0 + q * beat, 0.13, 0.28, 'sine', 46], true));
+
+    // Cheerful claps on beats 2 & 4 (rest in B so section B breathes)
+    if (!light) {
+      [1, 3].forEach(q => addClap(t0 + q * beat, sec === 0 ? 0.055 : 0.075));
+    }
+
+    // Sparkling high glockenspiel bells in Section A' (bars 16-23)
+    if (sec === 2) {
+      [1, 3, 5, 7].forEach((k, j) => {
+        const bellNote = r + 24 + [0, th, 7, 12][j];
+        addTone(d, [mf(bellNote), t0 + k * e, 0.36, 0.055, 'sine'], true);
+      });
+    }
+  });
+
+  // Gentle off-beat shaker groove
+  for (let i = 0; i < bars * 8; i++) {
+    if (i % 2 === 1) {
+      const s0 = Math.round(i * e * SR);
+      for (let j = 0; j < SR * 0.028; j++) {
+        d[(s0 + j) % n] += (rnd() * 2 - 1) * 0.042 * Math.exp(-j / (SR * 0.008));
+      }
+    }
+  }
+
+  // Playful little snare/shaker turnaround fill on the last half-bar leading back into Bar 1
+  [5, 6, 7].forEach(k => {
+    const s0 = Math.round(((bars - 1) * 8 + k) * e * SR);
+    for (let j = 0; j < SR * 0.055; j++) {
+      d[(s0 + j) % n] += (rnd() * 2 - 1) * 0.085 * Math.exp(-j / (SR * 0.018));
+    }
   });
 
   let peak = 0.001;
   for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
-  for (let i = 0; i < n; i++) d[i] *= 0.22 / peak;
+  for (let i = 0; i < n; i++) d[i] *= 0.30 / peak;
   return d;
 }
 
