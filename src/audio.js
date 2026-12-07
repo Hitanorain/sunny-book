@@ -4,6 +4,7 @@ try {
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
 } catch (_) {}
 
+const ASSET_VER = '20261207b';
 const SR = 22050;
 let audioEl = new Audio();
 audioEl.preload = 'auto';
@@ -55,7 +56,7 @@ export function hasStudioClip(key) {
 
 export function prefetchClip(key) {
   if (hasStudioClip(key)) {
-    fetch(`audio/${key}.mp3`).catch(() => {});
+    fetch(`audio/${key}.mp3?v=${ASSET_VER}`).catch(() => {});
   }
 }
 
@@ -159,7 +160,7 @@ function playNext() {
   currentItem = item;
   if (item.key && hasStudioClip(item.key)) {
     item.usingStudio = true;
-    audioEl.src = `audio/${item.key}.mp3`;
+    audioEl.src = `audio/${item.key}.mp3?v=${ASSET_VER}`;
     const base = isLegacySlowClip(item.key) ? 1.12 : 1.0;
     const rawRate = item.slow ? base * 0.72 : base * speechRate;
     const r = Math.max(0.55, Math.min(1.5, rawRate));
