@@ -7,7 +7,7 @@
 - **🌱 起步篇（Unit 1–4，3–4 词核心句型）**
   1. **My Colorful World · 五彩世界**（`red` / `yellow` / `green` / `blue` / `pink` / `brown`）
   2. **Count with Me · 一起数一数**（`one` – `six` 精确可数画面）
-  3. **Meet My Family · 我的家人**（`mom` / `dad` / `sister` / `brother` / `grandma` / `baby`）
+  3. **Meet My Family · 我的家人**（`mom` / `dad` / `sister` / `brother` / `grandma` / `baby sister`）
   4. **Big and Little · 大与小**（`big` / `little` / `tall` / `slow` 带比例参照物）
 - **🌿 进阶篇（Unit 5–9，3–5 词认知与动作）**
   5. **Yummy Fruit · 香甜水果**（`apples` / `bananas` / `grapes` / `oranges` / `strawberries` / `watermelon`）

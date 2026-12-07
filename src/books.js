@@ -230,7 +230,7 @@ export const BOOKS = [
     title: 'Meet My Family',
     titleZh: '我的家人',
     badge: 'Unit 3 · 家庭成员',
-    focus: 'mom · dad · sister · brother · grandma · baby',
+    focus: 'mom · dad · sister · brother · grandma · baby sister',
     color: '#ff7aa2',
     colorDark: '#d6537b',
     colorSoft: '#fff0f5',
@@ -242,7 +242,7 @@ export const BOOKS = [
         en: 'This is my mom.',
         kw: 'mom',
         zh: '这是我的妈妈。',
-        blank: { pre: 'This is my ', answer: 'mom', post: '.', distractors: ['dad', 'baby'] },
+        blank: { pre: 'This is my ', answer: 'mom', post: '.', distractors: ['dad', 'baby sister'] },
       },
       {
         id: 'fam_dad',
@@ -258,7 +258,7 @@ export const BOOKS = [
         en: 'This is my sister.',
         kw: 'sister',
         zh: '这是我的姐姐。',
-        blank: { pre: 'This is my ', answer: 'sister', post: '.', distractors: ['brother', 'baby'] },
+        blank: { pre: 'This is my ', answer: 'sister', post: '.', distractors: ['brother', 'baby sister'] },
       },
       {
         id: 'fam_brother',
@@ -279,10 +279,10 @@ export const BOOKS = [
       {
         id: 'fam_baby',
         img: 'fam_baby.webp',
-        en: 'This is my baby.',
-        kw: 'baby',
-        zh: '这是小宝宝。',
-        blank: { pre: 'This is my ', answer: 'baby', post: '.', distractors: ['brother', 'grandma'] },
+        en: 'This is my baby sister.',
+        kw: 'baby sister',
+        zh: '这是我的小妹妹。',
+        blank: { pre: 'This is my ', answer: 'baby sister', post: '.', distractors: ['brother', 'grandma'] },
       },
     ],
     quiz: [

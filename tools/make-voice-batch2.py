@@ -76,7 +76,7 @@ BATCHES = [
         ("en_fam_sister", "This is my sister."),
         ("en_fam_brother", "This is my brother."),
         ("en_fam_grandma", "This is my grandma."),
-        ("en_fam_baby", "This is my baby."),
+        ("en_fam_baby", "This is my baby sister."),
     ]),
     ("en_u05_fruit", "en", VOICE_EN, STYLE_EN_STORY, [
         ("en_frt_apples", "I like apples."),
@@ -158,7 +158,7 @@ BATCHES = [
     ]),
     ("en_kw_b3", "en", VOICE_EN, STYLE_EN_KW, [
         ("kw_grandma", "grandma."),
-        ("kw_baby", "baby."),
+        ("kw_baby_sister", "baby sister."),
         ("kw_apples", "apples."),
         ("kw_bananas", "bananas."),
         ("kw_grapes", "grapes."),
@@ -308,7 +308,7 @@ BATCHES = [
         ("zh_fam_sister", "这是我的姐姐。"),
         ("zh_fam_brother", "这是我的哥哥。"),
         ("zh_fam_grandma", "这是我的奶奶。"),
-        ("zh_fam_baby", "这是小宝宝。"),
+        ("zh_fam_baby", "这是我的小妹妹。"),
     ]),
     ("zh_u05_fruit", "zh", VOICE_ZH, STYLE_ZH_STORY, [
         ("zh_frt_apples", "我喜欢苹果。"),
