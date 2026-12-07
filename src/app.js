@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, PRAISES_ZH } from './books.js?v=20261207b';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261207c';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +7,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261207b';
-import { initSunnyBuddy } from './buddy.js?v=20261207b';
+} from './audio.js?v=20261207c';
+import { initSunnyBuddy } from './buddy.js?v=20261207c';
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {
@@ -30,6 +30,7 @@ const DEFAULT_STATE = {
 let state = loadState();
 let lesson = null;
 let lastPraiseIdx = -1;
+let lastWinIdx = -1;
 let toastTimer = 0;
 
 const $ = sel => document.querySelector(sel);
@@ -743,10 +744,13 @@ function finishStation() {
   const stars = acc >= 90 ? 3 : acc >= 70 ? 2 : 1;
   playSfx('cheer');
 
-  // Play warm Chinese storybook sister encouragement on completion!
-  const zhCelebrate = PRAISES_ZH[PRAISES_ZH.length - 1];
+  // Randomly pick an English or Chinese celebration voice (never repeating the previous one!)
+  let wi;
+  do { wi = (Math.random() * WIN_LINES.length) | 0; } while (wi === lastWinIdx && WIN_LINES.length > 1);
+  lastWinIdx = wi;
+  const winLine = WIN_LINES[wi];
   setTimeout(() => {
-    speakClip(zhCelebrate.id, zhCelebrate.text, { lang: 'zh' });
+    speakClip(winLine.id, winLine.text, { lang: winLine.lang });
   }, 450);
 
   const hasNextStation = lesson.stIdx + 1 < STATIONS.length;

@@ -1337,3 +1337,18 @@ export const PRAISES_ZH = [
   { id: 'praise_zh_3', text: '小耳朵听得真仔细！' },
   { id: 'praise_zh_4', text: '全部完成啦，给你一颗大星星！' },
 ];
+
+export const WIN_LINES = [
+  { id: 'win_en_0', lang: 'en', text: 'Yay! You finished the whole lesson! Great job!' },
+  { id: 'win_en_1', lang: 'en', text: 'Woohoo! You did an amazing job!' },
+  { id: 'win_en_2', lang: 'en', text: 'Hooray! You are a superstar reader!' },
+  { id: 'win_en_3', lang: 'en', text: 'Way to go! You finished another level!' },
+  { id: 'win_en_4', lang: 'en', text: 'Awesome work! I am so proud of you!' },
+  { id: 'win_en_5', lang: 'en', text: 'High five! You are learning so fast!' },
+  { id: 'praise_zh_4', lang: 'zh', text: '全部完成啦，给你一颗大星星！' },
+  { id: 'win_zh_0', lang: 'zh', text: '太棒啦！这一关顺利通关，真厉害！' },
+  { id: 'win_zh_1', lang: 'zh', text: '哇，你学得又快又认真，给你鼓鼓掌！' },
+  { id: 'win_zh_2', lang: 'zh', text: '好棒的小耳朵！又收集到好多亮晶晶的小星星啦！' },
+  { id: 'win_zh_3', lang: 'zh', text: '耶！完成这一关啦，你真是英语小达人！' },
+  { id: 'win_zh_4', lang: 'zh', text: '太优秀了！休息一下，或者去挑战下一关吧！' },
+];
