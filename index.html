@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SunnyBook">
+  <meta name="theme-color" content="#fffaf0">
+  <title>SunnyBook · 阳光绘本英语 (Level A)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- 首页：绘本书架与闯关路径 -->
+  <section class="screen on" id="home">
+    <header class="topbar">
+      <div class="topbar-in">
+        <a class="icon-btn" href="https://hitanorain.github.io/" aria-label="回到游戏厅" title="回到游戏厅">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 11l9-7 9 7"/>
+            <path d="M5 10v10h5v-6h4v6h5V10"/>
+          </svg>
+        </a>
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">☀️</div>
+          <div class="brand-text">
+            <b>SunnyBook</b>
+            <small>阳光绘本英语 · RAZ Level A</small>
+          </div>
+        </div>
+        <div class="stat-chip fire" id="hStreak" title="连续打卡天数">🔥 <span>0</span></div>
+        <div class="stat-chip xp" id="hXp" title="星星积分">⭐ <span>0</span></div>
+        <button class="icon-btn" id="hMusic" aria-label="背景音乐" title="背景音乐">
+          <svg viewBox="0 0 24 24">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/>
+            <circle cx="18" cy="16" r="3"/>
+            <path class="mute-line" d="M3 3l18 18"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="hSettings" aria-label="设置" title="设置">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="home-main" id="homeMain"></main>
+  </section>
+
+  <!-- 课程练习舞台 -->
+  <section class="screen" id="lesson">
+    <div class="lhead">
+      <button class="quit-btn" id="lQuit" aria-label="返回书架">
+        <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+      <div class="prog-bar"><i id="lBar"></i></div>
+      <div class="combo-chip" id="lCombo"></div>
+    </div>
+
+    <div class="lbody" id="lBody"></div>
+
+    <div class="foot" id="lFoot">
+      <div class="foot-in">
+        <div class="fb-row" id="lFb"></div>
+        <button class="btn" id="lMain" disabled>检查</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 关卡完成庆祝页 -->
+  <section class="screen" id="finish">
+    <div class="finish-body" id="fBody"></div>
+    <div class="foot">
+      <div class="foot-in">
+        <div class="finish-actions" id="fActions"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal" id="modal"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="audio/manifest.js"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

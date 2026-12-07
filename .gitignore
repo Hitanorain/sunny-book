@@ -1,0 +1,6 @@
+tools/_tts_batches/
+tools/_img_raw/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
