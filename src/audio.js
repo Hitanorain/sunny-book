@@ -4,7 +4,7 @@ try {
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
 } catch (_) {}
 
-const ASSET_VER = '20261207d';
+const ASSET_VER = '20261207e';
 const SR = 22050;
 let audioEl = new Audio();
 audioEl.preload = 'auto';
@@ -322,165 +322,161 @@ export function playSfx(name) {
   } catch (_) {}
 }
 
-// Bright, catchy 32-bar G-Major children's picture-book theme song (116 BPM, ~66s seamless loop)
-// Structure: A (sunny hook) -> B (lyrical breather with warm strings) -> A' (hook + sparkling bells) -> C (uplifting chorus + turnaround fill)
+// Super-catchy 32-bar F-Major children's theme song (118 BPM, ~65s seamless loop)
+// Built around an unmistakable, singable hook motif: C5-F5-A5-G5-F5-D5-C5 (sol-DO-MI-re-do-la-sol!)
+// Structure: A (catchy hook x2) -> B (descending sunbeam sequence) -> A' (hook + high bells) -> C (joyful high-C6 chorus + pickup back to Bar 1)
 function makeBgmSamples() {
-  const beat = 60 / 116;
+  const beat = 60 / 118;
   const e = beat / 2;
   const bars = 32;
   const n = Math.round(SR * beat * 4 * bars);
   const d = new Float32Array(n);
   const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 
-  // Melody format: [midiNote (0 = rest), durationInEighths] — 64 eighths (8 bars) per section
-  // G Major scale: G4=67, A4=69, B4=71, C5=72, D5=74, E5=76, F#5=78, G5=79, A5=81, B5=83
+  // F Major scale: C5=72, D5=74, E5=76, F5=77, G5=79, A5=81, Bb5=82, C6=84, D6=86
+  // Every section sums to EXACTLY 64 eighths (8 bars)
   const secA = [
-    // Bar 1-2: G -> D  ("Sun-ny morn-ing, o-pen up the book!")
-    [74, 1], [76, 1], [79, 2], [74, 1], [71, 1], [74, 2],
-    [76, 1], [74, 1], [72, 1], [71, 1], [69, 3], [0, 1],
-    // Bar 3-4: Em -> C -> D
-    [71, 1], [72, 1], [74, 2], [79, 1], [76, 1], [74, 2],
-    [72, 1], [74, 1], [76, 2], [74, 3], [0, 1],
-    // Bar 5-6: G -> Em (bouncy climb up to high B!)
-    [79, 2], [74, 1], [76, 1], [79, 1], [81, 1], [83, 2],
-    [81, 1], [79, 1], [76, 2], [74, 3], [0, 1],
-    // Bar 7-8: C -> D -> G (happy cadence)
-    [72, 1], [76, 1], [79, 2], [78, 1], [76, 1], [74, 2],
-    [71, 2], [69, 2], [67, 3], [0, 1],
+    // Bars 1-2: F -> C — Signature Hook A1 ("Sun-ny book! Come and read!")
+    [72, 1], [77, 1], [81, 2], [79, 1], [77, 1], [74, 1], [72, 1],
+    [74, 1], [77, 1], [79, 2], [79, 2], [0, 2],
+    // Bars 3-4: Bb -> C — Answer Hook A2 (higher bright lift!)
+    [74, 1], [77, 1], [82, 2], [81, 1], [79, 1], [77, 1], [74, 1],
+    [76, 1], [79, 1], [84, 2], [79, 2], [0, 2],
+    // Bars 5-6: F -> Dm — Signature Hook repeats verbatim so it sticks!
+    [72, 1], [77, 1], [81, 2], [79, 1], [77, 1], [74, 1], [72, 1],
+    [74, 2], [77, 2], [81, 3], [0, 1],
+    // Bars 7-8: Gm -> C -> F — Bright bouncy cadence!
+    [79, 1], [81, 1], [82, 2], [81, 1], [79, 1], [76, 2],
+    [77, 2], [81, 2], [77, 3], [0, 1],
   ];
 
   const secB = [
-    // Bar 9-12: C -> G -> Am -> D (warm floating lyrical contrast)
-    [76, 2], [79, 2], [81, 3], [79, 1],
-    [79, 2], [76, 1], [74, 1], [71, 4],
-    [72, 2], [74, 2], [76, 2], [74, 1], [72, 1],
-    [74, 6], [0, 2],
-    // Bar 13-16: Em -> C -> Am -> D (rising into the return of A')
-    [76, 1], [79, 1], [83, 2], [81, 2], [79, 2],
-    [76, 2], [72, 2], [76, 2], [79, 2],
-    [81, 2], [79, 1], [76, 1], [74, 2], [72, 2],
-    [74, 4], [76, 2], [78, 2],
+    // Bars 9-12: Bb -> F -> Gm -> C (catchy descending melodic steps)
+    [82, 2], [81, 2], [79, 2], [77, 2],
+    [81, 2], [79, 2], [77, 2], [72, 2],
+    [79, 2], [77, 2], [76, 2], [74, 2],
+    [72, 2], [74, 2], [76, 2], [79, 2],
+    // Bars 13-16: Dm -> Bb -> Gm -> C (warm lift leading right back to Hook A!)
+    [81, 2], [84, 2], [81, 2], [77, 2],
+    [82, 2], [81, 2], [79, 2], [74, 2],
+    [79, 1], [77, 1], [79, 1], [81, 1], [82, 2], [79, 2],
+    [79, 2], [76, 2], [79, 2], [0, 2],
   ];
 
   const secC = [
-    // Bar 25-28: C -> D -> G -> Em (joyful uplifting finale chorus)
-    [79, 2], [76, 2], [79, 1], [81, 1], [83, 2],
-    [81, 2], [78, 2], [74, 4],
-    [79, 1], [81, 1], [83, 2], [86, 2], [83, 2],
-    [79, 6], [0, 2],
-    // Bar 29-32: C -> Am -> D -> G/D turnaround right back into Bar 1!
-    [76, 2], [79, 2], [81, 2], [79, 2],
-    [76, 2], [72, 2], [74, 2], [76, 2],
-    [74, 2], [71, 2], [74, 2], [79, 2],
-    [81, 2], [78, 1], [76, 1], [74, 1], [71, 1], [72, 1], [74, 1],
+    // Bars 25-28: Bb -> C -> F -> Dm (high joyful climax hitting C6!)
+    [81, 1], [82, 1], [84, 2], [81, 2], [77, 2],
+    [79, 1], [81, 1], [82, 2], [79, 2], [0, 2],
+    [81, 1], [82, 1], [84, 2], [86, 2], [84, 2],
+    [81, 6], [0, 2],
+    // Bars 29-32: Bb -> Gm -> C -> F/C (sunny singalong finale + clean turnaround to Bar 1!)
+    [82, 2], [81, 2], [79, 2], [77, 2],
+    [79, 2], [77, 2], [74, 2], [72, 2],
+    [76, 1], [79, 1], [84, 2], [82, 1], [81, 1], [79, 2],
+    [77, 2], [81, 2], [77, 2], [79, 1], [76, 1],
   ];
 
-  // Lead voice: crisp warm pulse + gentle marimba harmonic body so the hook is vivid & cheerful
+  // Crisp, bright lead: bouncy marimba-pulse combo with clear articulation
   let t = 0;
   [secA, secB, secA, secC].forEach((sec, si) => {
     const isB = si === 1;
     for (const [m, len] of sec) {
       if (m) {
-        const dur = e * (len + 0.55);
-        addTone(d, [mf(m), t * e, dur, isB ? 0.11 : 0.135, 'pulse'], true);
-        addTone(d, [mf(m), t * e, dur * 1.1, isB ? 0.095 : 0.11, 'marimba'], true);
+        const dur = e * (len * 0.92 + 0.35);
+        addTone(d, [mf(m), t * e, dur, isB ? 0.12 : 0.15, 'pulse'], true);
+        addTone(d, [mf(m), t * e, dur * 1.15, isB ? 0.11 : 0.135, 'marimba'], true);
       }
       t += len;
     }
   });
 
   // Chord progression per bar: [rootMidi, thirdInterval (4=maj, 3=min)]
-  // G=55, D=50, Em=52, C=48, Am=45
-  const cA = [[55, 4], [50, 4], [52, 3], [48, 4], [55, 4], [52, 3], [48, 4], [55, 4]];
-  const cB = [[48, 4], [55, 4], [45, 3], [50, 4], [52, 3], [48, 4], [45, 3], [50, 4]];
-  const cC = [[48, 4], [50, 4], [55, 4], [52, 3], [48, 4], [45, 3], [55, 4], [50, 4]];
+  // F=53, C=48, Bb=46, Dm=50, Gm=43
+  const cA = [[53, 4], [48, 4], [46, 4], [48, 4], [53, 4], [50, 3], [43, 3], [53, 4]];
+  const cB = [[46, 4], [53, 4], [43, 3], [48, 4], [50, 3], [46, 4], [43, 3], [48, 4]];
+  const cC = [[46, 4], [48, 4], [53, 4], [50, 3], [46, 4], [43, 3], [48, 4], [53, 4]];
   const allChords = [...cA, ...cB, ...cA, ...cC];
 
-  // Soft warm string pad for B & C sections
   const addPad = (m, t0, len, vol) => {
     const f = mf(m);
     const s0 = Math.round(t0 * SR);
     const L = Math.round(len * SR);
-    const at = SR * 0.3;
-    const rl = SR * 0.4;
+    const at = SR * 0.28;
+    const rl = SR * 0.38;
     const w = (2 * Math.PI * f) / SR;
     for (let i = 0; i < L; i++) {
       const env = Math.min(1, i / at, (L - i) / rl);
-      d[(s0 + i) % n] += (Math.sin(w * i) + 0.65 * Math.sin(w * 1.0035 * i)) * vol * env;
+      d[(s0 + i) % n] += (Math.sin(w * i) + 0.6 * Math.sin(w * 1.003 * i)) * vol * env;
     }
   };
 
-  // Crisp light hand-clap
   const addClap = (t0, vol) => {
     const s0 = Math.round(t0 * SR);
     let lp = 0;
-    for (let j = 0; j < SR * 0.075; j++) {
+    for (let j = 0; j < SR * 0.072; j++) {
       const x = rnd() * 2 - 1;
       lp += (x - lp) * 0.58;
-      d[(s0 + j) % n] += (x - lp) * vol * Math.exp(-j / (SR * 0.017));
+      d[(s0 + j) % n] += (x - lp) * vol * Math.exp(-j / (SR * 0.016));
     }
   };
 
   const arp = [0, 7, 12, 16, 19, 16, 12, 7];
   allChords.forEach(([r, th], b) => {
     const t0 = b * 4 * beat;
-    const sec = b >> 3; // 0=A, 1=B, 2=A', 3=C
+    const sec = b >> 3;
     const light = sec === 1;
 
-    // Bouncy arpeggio accompaniment
+    // Gentle accompaniment arpeggio (kept subtle so the hook shines!)
     arp.forEach((step, k) => {
       const note = r + (step === 16 ? 12 + th : step);
-      addTone(d, [mf(note), t0 + k * e, e * 1.75, light ? 0.032 : 0.044, 'tri'], true);
+      addTone(d, [mf(note), t0 + k * e, e * 1.65, light ? 0.024 : 0.032, 'tri'], true);
     });
 
-    // Warm pads in B and C
     if (sec === 1 || sec === 3) {
-      [0, th, 7].forEach(iv => addPad(r + 12 + iv, t0, beat * 4 + 0.2, 0.018));
+      [0, th, 7].forEach(iv => addPad(r + 12 + iv, t0, beat * 4 + 0.2, 0.016));
     }
 
-    // Walking bouncy triangle bass on beats 1 & 3 (+ octave hop on 4-and in A' & C)
-    [0, 2].forEach(q => addTone(d, [mf(r - 12), t0 + q * beat, beat * 1.15, light ? 0.19 : 0.25, 'tri'], true));
+    // Bouncy triangle bass
+    [0, 2].forEach(q => addTone(d, [mf(r - 12), t0 + q * beat, beat * 1.1, light ? 0.18 : 0.24, 'tri'], true));
     if (sec >= 2) {
-      addTone(d, [mf(r), t0 + 3.5 * beat, e * 1.1, 0.13, 'tri'], true);
+      addTone(d, [mf(r), t0 + 3.5 * beat, e * 1.1, 0.12, 'tri'], true);
     }
 
-    // Ukulele-like offbeat chord strums on beats 2 & 4
+    // Rhythmic chord strums on beats 2 & 4
     [1, 3].forEach(q => {
-      [0, th, 7].forEach(iv => addTone(d, [mf(r + 12 + iv), t0 + q * beat, beat * 0.45, 0.045, 'sine'], true));
+      [0, th, 7].forEach(iv => addTone(d, [mf(r + 12 + iv), t0 + q * beat, beat * 0.42, 0.04, 'sine'], true));
     });
 
-    // Soft kick drum (beats 1 & 3, lighter in B)
-    (light ? [0] : [0, 2]).forEach(q => addTone(d, [145, t0 + q * beat, 0.13, 0.28, 'sine', 46], true));
-
-    // Cheerful claps on beats 2 & 4 (rest in B so section B breathes)
+    // Kick & claps
+    (light ? [0] : [0, 2]).forEach(q => addTone(d, [145, t0 + q * beat, 0.12, 0.26, 'sine', 46], true));
     if (!light) {
-      [1, 3].forEach(q => addClap(t0 + q * beat, sec === 0 ? 0.055 : 0.075));
+      [1, 3].forEach(q => addClap(t0 + q * beat, sec === 0 ? 0.05 : 0.068));
     }
 
-    // Sparkling high glockenspiel bells in Section A' (bars 16-23)
+    // Sparkling high glockenspiel bells in Section A'
     if (sec === 2) {
       [1, 3, 5, 7].forEach((k, j) => {
         const bellNote = r + 24 + [0, th, 7, 12][j];
-        addTone(d, [mf(bellNote), t0 + k * e, 0.36, 0.055, 'sine'], true);
+        addTone(d, [mf(bellNote), t0 + k * e, 0.34, 0.05, 'sine'], true);
       });
     }
   });
 
-  // Gentle off-beat shaker groove
+  // Off-beat shaker
   for (let i = 0; i < bars * 8; i++) {
     if (i % 2 === 1) {
       const s0 = Math.round(i * e * SR);
-      for (let j = 0; j < SR * 0.028; j++) {
-        d[(s0 + j) % n] += (rnd() * 2 - 1) * 0.042 * Math.exp(-j / (SR * 0.008));
+      for (let j = 0; j < SR * 0.026; j++) {
+        d[(s0 + j) % n] += (rnd() * 2 - 1) * 0.036 * Math.exp(-j / (SR * 0.008));
       }
     }
   }
 
-  // Playful little snare/shaker turnaround fill on the last half-bar leading back into Bar 1
+  // Turnaround percussion fill leading back into Bar 1
   [5, 6, 7].forEach(k => {
     const s0 = Math.round(((bars - 1) * 8 + k) * e * SR);
-    for (let j = 0; j < SR * 0.055; j++) {
-      d[(s0 + j) % n] += (rnd() * 2 - 1) * 0.085 * Math.exp(-j / (SR * 0.018));
+    for (let j = 0; j < SR * 0.05; j++) {
+      d[(s0 + j) % n] += (rnd() * 2 - 1) * 0.08 * Math.exp(-j / (SR * 0.017));
     }
   });
 

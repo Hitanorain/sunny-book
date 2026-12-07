@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261207d';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261207e';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +7,16 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261207d';
-import { initSunnyBuddy } from './buddy.js?v=20261207d';
+} from './audio.js?v=20261207e';
+import { initSunnyBuddy } from './buddy.js?v=20261207e';
+import {
+  initOfflineSupport,
+  onOfflineStatus,
+  getOfflineStatus,
+  startOfflineDownload,
+  pauseOfflineDownload,
+  clearOfflineCache,
+} from './offline.js?v=20261207e';
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {
@@ -186,6 +194,8 @@ function renderHome() {
       <div class="hero-bar"><i style="width:${(done / total) * 100}%"></i></div>
     </section>
 
+    <div class="offline-bar" id="offlineBar"></div>
+
     ${stageTabsHtml}
     <div class="books-list">${booksHtml}</div>
 
@@ -195,6 +205,53 @@ function renderHome() {
   `;
 
   showScreen('home');
+  renderOfflineBar(getOfflineStatus());
+}
+
+function renderOfflineBar(st) {
+  const bar = $('#offlineBar');
+  if (bar) {
+    if (!st.supported) {
+      bar.innerHTML = '';
+      bar.className = 'offline-bar hide';
+    } else {
+      const pct = st.total ? Math.min(100, Math.round((st.cached / st.total) * 100)) : 0;
+      if (st.state === 'done') {
+        bar.className = 'offline-bar done';
+        bar.innerHTML = `
+          <div class="off-row">
+            <span class="off-txt">✅ <b>离线素材已全部缓存</b>（${st.imgCount} 幅插画 + ${st.audCount} 条语音），断网也能秒开</span>
+          </div>
+        `;
+      } else if (st.state === 'downloading') {
+        bar.className = 'offline-bar active';
+        bar.innerHTML = `
+          <div class="off-row">
+            <span class="off-txt">📥 正在自动缓存所有插画与语音 <b>${pct}%</b>（${st.cached} / ${st.total}）</span>
+            <button class="off-btn" data-off-pause>暂停</button>
+          </div>
+          <div class="off-prog"><i style="width:${pct}%"></i></div>
+        `;
+      } else {
+        bar.className = 'offline-bar';
+        bar.innerHTML = `
+          <div class="off-row">
+            <span class="off-txt">📦 离线缓存：已就绪 ${st.cached} / ${st.total}（${st.imgCount} 图 + ${st.audCount} 语音）</span>
+            <button class="off-btn primary" data-off-start>${st.cached > 0 ? '继续缓存' : '一键离线缓存'}</button>
+          </div>
+          ${st.cached > 0 ? `<div class="off-prog"><i style="width:${pct}%"></i></div>` : ''}
+        `;
+      }
+    }
+  }
+  const setLabel = $('#sOffLabel');
+  if (setLabel && st.supported) {
+    setLabel.textContent = st.state === 'done'
+      ? `已全部离线缓存（${st.cached}/${st.total}，断网可用）`
+      : st.state === 'downloading'
+        ? `正在下载离线缓存（${st.cached}/${st.total}）…`
+        : `已缓存 ${st.cached}/${st.total} 个文件`;
+  }
 }
 
 // ================= Lesson Builder =================
@@ -803,11 +860,24 @@ function closeModal() {
 function openSettings() {
   const clipCount = window.AUDIO_MANIFEST ? window.AUDIO_MANIFEST.size : 0;
   const curRate = typeof state.set.rate === 'number' ? state.set.rate : 1.0;
+  const off = getOfflineStatus();
+  const offText = !off.supported
+    ? '当前环境不支持浏览器离线缓存'
+    : off.state === 'done'
+      ? `已全部离线缓存（${off.cached}/${off.total}，断网可用）`
+      : `已缓存 ${off.cached}/${off.total} 个文件`;
   openModal(`
     <h3>⚙️ 家长设置</h3>
     <div class="set-row">
       <div>原声语音包<small>已预生成 ${clipCount} 条 Google Gemini 3.8 双语原声</small></div>
       <span style="font-size:13px;color:var(--green-d);font-weight:900">✓ 已就绪</span>
+    </div>
+    <div class="set-row">
+      <div>离线素材缓存<small id="sOffLabel">${esc(offText)}</small></div>
+      <div class="off-set-btns">
+        <button class="off-btn primary" id="sOffSync">${off.state === 'done' ? '重新检查' : '立即缓存'}</button>
+        <button class="off-btn" id="sOffClear">清空</button>
+      </div>
     </div>
     <div class="set-row">
       <div>朗读语速<small id="sRateLabel">${curRate.toFixed(2)}×（🐢 慢速按钮会自动再放慢）</small></div>
@@ -866,6 +936,15 @@ function openSettings() {
   };
   $('#sRate').onchange = () => speakClip('en_col_apple_red', 'The apple is red.');
 
+  $('#sOffSync').onclick = () => {
+    startOfflineDownload();
+    showToast('已开始同步离线插画与语音缓存 📥');
+  };
+  $('#sOffClear').onclick = async () => {
+    await clearOfflineCache();
+    showToast('离线缓存已清空');
+  };
+
   $('#sTestEn').onclick = () => speakClip('en_col_apple_red', 'The apple is red.');
   $('#sTestZh').onclick = () => speakClip('zh_col_apple_red', '苹果是红色的。', { lang: 'zh' });
 
@@ -887,6 +966,16 @@ function openSettings() {
 
 // ================= Event Delegation =================
 $('#homeMain').addEventListener('click', e => {
+  if (e.target.closest('[data-off-start]')) {
+    playSfx('tap');
+    startOfflineDownload();
+    return;
+  }
+  if (e.target.closest('[data-off-pause]')) {
+    playSfx('tap');
+    pauseOfflineDownload();
+    return;
+  }
   const tab = e.target.closest('.stage-tab');
   if (tab) {
     state.stage = tab.dataset.stage;
@@ -1091,4 +1180,6 @@ document.addEventListener('keydown', e => {
 
 syncAudioSettings();
 initSunnyBuddy();
+onOfflineStatus(renderOfflineBar);
 renderHome();
+initOfflineSupport({ autoStart: true });

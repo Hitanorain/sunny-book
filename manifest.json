@@ -1,0 +1,17 @@
+{
+  "name": "SunnyBook · 阳光绘本英语",
+  "short_name": "SunnyBook",
+  "description": "RAZ Level A 精绘绘本英语学习馆（双语原声 · 支持离线缓存）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#fffaf0",
+  "icons": [
+    {
+      "src": "images/momo_in_box.webp",
+      "sizes": "768x768",
+      "type": "image/webp"
+    }
+  ]
+}
