@@ -582,6 +582,12 @@ img {
   white-space: nowrap;
 }
 
+.lstage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 .lbody {
   flex: 1;
   width: 100%;
@@ -590,6 +596,15 @@ img {
   padding: 6px 16px 18px;
   display: flex;
   flex-direction: column;
+}
+.pane-ctrl {
+  display: flex;
+  flex-direction: column;
+}
+.pane-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .mode-row {
   display: flex;
@@ -733,7 +748,7 @@ body.talking .spk-btn.main svg { animation: talkPulse 0.45s infinite alternate; 
 }
 .book-spread {
   flex: 1;
-  max-width: 480px;
+  max-width: 500px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -741,6 +756,50 @@ body.talking .spk-btn.main svg { animation: talkPulse 0.45s infinite alternate; 
   touch-action: pan-y;
   will-change: transform, opacity;
 }
+.book-leaf-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.book-leaf-text {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.story-meta-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.story-inline-nav {
+  display: none;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+.inline-turn-btn {
+  flex: 1;
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  border-radius: 15px;
+  background: #fff;
+  color: var(--ink);
+  padding: 11px 14px;
+  font-size: 16px;
+  font-weight: 900;
+  transition: transform 0.08s;
+}
+.inline-turn-btn.next {
+  background: var(--sun);
+  border-color: var(--sun-d);
+  color: #fff;
+}
+.inline-turn-btn:active:not(:disabled) { transform: translateY(2px); }
+.inline-turn-btn:disabled { opacity: 0.35; cursor: default; }
 .book-spread.turn-next, .wall-grid.turn-next {
   animation: bookTurnNext 0.34s cubic-bezier(.22, .8, .32, 1);
 }
@@ -1401,4 +1460,190 @@ html.mouse .buddy-canvas { display: block; }
   .page-nav svg { width: 22px; height: 22px; }
   .story-en { font-size: 22px; }
   .fill-sentence { font-size: 21px; }
+}
+
+/* ================= Landscape iPad & Wide Desktop Big-Picture Layout ================= */
+@media (min-width: 760px) and (min-aspect-ratio: 11/10) {
+  .book-cover-wrap {
+    width: 134px;
+    height: 134px;
+  }
+
+  .lhead {
+    max-width: 1140px;
+    padding: 10px 22px 4px;
+  }
+
+  /* 1. Storybook: True Double-Page Open Book Spread (giant left picture, text & controls on right, no bottom footer) */
+  .lstage.layout-story #lFoot {
+    display: none;
+  }
+  .lstage.layout-story .lbody {
+    max-width: 1160px;
+    padding: 6px 20px 16px;
+    justify-content: center;
+  }
+  .lstage.layout-story .book-viewport {
+    gap: 16px;
+  }
+  .lstage.layout-story .book-spread {
+    max-width: 1000px;
+    display: grid;
+    grid-template-columns: auto minmax(300px, 410px);
+    align-items: center;
+    gap: 28px;
+  }
+  .lstage.layout-story .story-art-btn {
+    padding: 12px;
+    border-radius: 30px;
+  }
+  .lstage.layout-story .story-art-btn img {
+    width: min(46vw, calc(100dvh - 135px), 560px);
+    height: min(46vw, calc(100dvh - 135px), 560px);
+    border-radius: 22px;
+  }
+  .lstage.layout-story .book-leaf-text {
+    gap: 14px;
+  }
+  .lstage.layout-story .story-text-card {
+    max-width: none;
+    padding: 22px 22px 18px;
+  }
+  .lstage.layout-story .story-en {
+    font-size: clamp(26px, 2.6vw, 34px);
+  }
+  .lstage.layout-story .story-zh {
+    font-size: 18px;
+    margin-top: 8px;
+  }
+  .lstage.layout-story .story-controls {
+    margin-top: 16px;
+  }
+  .lstage.layout-story .story-inline-nav {
+    display: flex;
+  }
+  .lstage.layout-story .book-pager {
+    width: 100%;
+    gap: 10px;
+  }
+
+  /* 2. Picture Wall: Wide 3x2 gallery fitting cleanly above the fold */
+  .lstage.layout-wall .lbody {
+    max-width: 1060px;
+    padding: 4px 22px 10px;
+    justify-content: center;
+  }
+  .lstage.layout-wall .wall-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .lstage.layout-wall .wall-card {
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .lstage.layout-wall .wall-card img {
+    width: min(100%, calc((100dvh - 360px) / 2), 230px);
+    height: min(100%, calc((100dvh - 360px) / 2), 230px);
+    margin: 0 auto;
+  }
+
+  /* 3. Listen & Quiz: Prompt + Feedback/Check Card on Left, GIANT 2x2 Picture Grid on Right */
+  .lstage.layout-grid-right {
+    display: grid;
+    grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: 14px 26px;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 8px 22px 18px;
+    align-items: stretch;
+  }
+  .lstage.layout-grid-right .lbody,
+  .lstage.layout-art-left .lbody {
+    display: contents;
+  }
+  .lstage.layout-grid-right .pane-ctrl {
+    grid-column: 1;
+    grid-row: 1;
+    justify-content: center;
+  }
+  .lstage.layout-grid-right .pane-art {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+  .lstage.layout-grid-right #lFoot {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .lstage.layout-grid-right .pic-grid {
+    width: min(100%, calc(100dvh - 102px), 680px);
+    max-width: none;
+    gap: 14px;
+  }
+  .lstage.layout-grid-right .opt-card {
+    padding: 9px;
+    border-radius: 24px;
+  }
+  .lstage.layout-grid-right .say-bar {
+    flex-direction: row;
+    align-items: center;
+  }
+  .lstage.layout-grid-right .sent-bubble {
+    flex-basis: 100%;
+    font-size: 23px;
+    padding: 14px 16px;
+  }
+
+  /* 4. Look & Fill: GIANT Hero Picture on Left, Choices + Feedback/Check Card on Right */
+  .lstage.layout-art-left {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
+    grid-template-rows: 1fr auto;
+    gap: 14px 28px;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 8px 22px 18px;
+    align-items: stretch;
+  }
+  .lstage.layout-art-left .pane-art {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  .lstage.layout-art-left .pane-ctrl {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: center;
+  }
+  .lstage.layout-art-left #lFoot {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .lstage.layout-art-left .hero-pic-box {
+    margin-bottom: 0;
+  }
+  .lstage.layout-art-left .hero-pic-box img {
+    width: min(46vw, calc(100dvh - 118px), 540px);
+    height: min(46vw, calc(100dvh - 118px), 540px);
+    border-radius: 28px;
+    border-width: 4px;
+    box-shadow: 0 8px 0 var(--line), 0 14px 30px rgba(96, 68, 28, 0.12);
+  }
+
+  /* Shared floating side-column Check/Feedback card in landscape */
+  .lstage.layout-grid-right #lFoot,
+  .lstage.layout-art-left #lFoot {
+    border: 2px solid var(--line);
+    border-bottom-width: 5px;
+    border-radius: 22px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow-card);
+  }
+  .lstage.layout-grid-right #lFoot.ok,
+  .lstage.layout-art-left #lFoot.ok {
+    border-color: var(--green);
+  }
+  .lstage.layout-grid-right #lFoot.bad,
+  .lstage.layout-art-left #lFoot.bad {
+    border-color: var(--red);
+  }
 }

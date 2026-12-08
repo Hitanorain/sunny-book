@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261207e';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261208a';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +7,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261207e';
-import { initSunnyBuddy } from './buddy.js?v=20261207e';
+} from './audio.js?v=20261208a';
+import { initSunnyBuddy } from './buddy.js?v=20261208a';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -16,7 +16,7 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261207e';
+} from './offline.js?v=20261208a';
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {
@@ -347,6 +347,8 @@ function renderStep(turnDir = 0) {
   lesson.checked = false;
 
   updateProgressBar();
+  const stage = $('#lStage');
+  stage.className = 'lstage';
   $('#lFoot').className = 'foot';
   $('#lFb').innerHTML = '';
   const mainBtn = $('#lMain');
@@ -357,6 +359,7 @@ function renderStep(turnDir = 0) {
   let html = '';
 
   if (step.type === 'story_page') {
+    stage.classList.add('layout-story');
     const p = step.page;
     const isFirst = lesson.i === 0;
     const isLastPage = step.pageNum === step.pageTotal;
@@ -366,10 +369,6 @@ function renderStep(turnDir = 0) {
     ).join('') + `<button class="page-dot wall-dot" data-goto-page="${step.pageTotal}" aria-label="绘本总览" title="绘本总览">★</button>`;
 
     html = `
-      <div class="mode-row">
-        <span class="mode-badge">📖 ${esc(lesson.book.title)} · 第 ${step.pageNum}/${step.pageTotal} 页</span>
-        <button class="mini-toggle${state.set.showZh ? ' on' : ''}" data-toggle-zh>${state.set.showZh ? '中文：显示' : '中文：隐藏'}</button>
-      </div>
       <div class="story-stage">
         <div class="book-viewport">
           <button class="page-nav prev" data-page-prev aria-label="上一页" title="上一页"${isFirst ? ' disabled' : ''}>
@@ -377,15 +376,32 @@ function renderStep(turnDir = 0) {
           </button>
 
           <div class="book-spread${animCls}" id="bookSpread">
-            <button class="story-art-btn" data-art-tap aria-label="点图听朗读">
-              <img src="images/${p.img}" alt="${esc(p.en)}">
-              <span class="tap-hint">👆 点图朗读</span>
-            </button>
-            <div class="story-text-card">
-              <div class="story-en">${highlightKw(p.en, p.kw, true)}</div>
-              <div class="story-zh${state.set.showZh ? '' : ' hide'}" id="storyZh">${esc(p.zh)}</div>
-              <div class="story-controls">
-                ${sayControls({ showZhBtn: true })}
+            <div class="book-leaf-art">
+              <button class="story-art-btn" data-art-tap aria-label="点图听朗读">
+                <img src="images/${p.img}" alt="${esc(p.en)}">
+                <span class="tap-hint">👆 点图朗读</span>
+              </button>
+            </div>
+
+            <div class="book-leaf-text">
+              <div class="story-meta-row">
+                <span class="mode-badge">📖 ${esc(lesson.book.title)} · ${step.pageNum}/${step.pageTotal}</span>
+                <button class="mini-toggle${state.set.showZh ? ' on' : ''}" data-toggle-zh>${state.set.showZh ? '中文：显示' : '中文：隐藏'}</button>
+              </div>
+              <div class="story-text-card">
+                <div class="story-en">${highlightKw(p.en, p.kw, true)}</div>
+                <div class="story-zh${state.set.showZh ? '' : ' hide'}" id="storyZh">${esc(p.zh)}</div>
+                <div class="story-controls">
+                  ${sayControls({ showZhBtn: true })}
+                </div>
+              </div>
+              <div class="book-pager">
+                <div class="page-dots">${dotsHtml}</div>
+                <div class="story-inline-nav">
+                  <button class="inline-turn-btn" data-page-prev${isFirst ? ' disabled' : ''}>‹ 上一页</button>
+                  <button class="inline-turn-btn next" data-page-next>${isLastPage ? '看绘本总览 ★' : `下一页 ›`}</button>
+                </div>
+                <div class="swipe-tip">👈 左右滑动绘本 或 点击两侧箭头翻页 👉</div>
               </div>
             </div>
           </div>
@@ -394,18 +410,13 @@ function renderStep(turnDir = 0) {
             <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
           </button>
         </div>
-
-        <div class="book-pager">
-          <div class="page-dots">${dotsHtml}</div>
-          <div class="swipe-tip">👈 左右滑动绘本 或 点击两侧箭头翻页 👉</div>
-        </div>
       </div>
     `;
-    // Keep bottom foot sleek & unobtrusive on story pages: show compact Prev/Next bar only on very narrow screens or quick finish
     $('#lFoot').classList.add('story-foot');
     mainBtn.textContent = isLastPage ? '翻到绘本总览 ★' : `翻到第 ${step.pageNum + 1} 页 →`;
     mainBtn.disabled = false;
   } else if (step.type === 'story_wall') {
+    stage.classList.add('layout-wall');
     const animCls = turnDir > 0 ? ' turn-next' : turnDir < 0 ? ' turn-prev' : '';
     html = `
       <div class="wall-head">
@@ -428,91 +439,111 @@ function renderStep(turnDir = 0) {
     mainBtn.textContent = '读完这本绘本啦 ✓';
     mainBtn.disabled = false;
   } else if (step.type === 'listen') {
+    stage.classList.add('layout-grid-right');
     const p = step.page;
     const hideTxt = state.set.hideListenText;
     html = `
-      <div class="mode-row">
-        <span class="mode-badge">🎧 听音找图 · ${esc(lesson.book.title)}</span>
-        <button class="mini-toggle${hideTxt ? ' on' : ''}" data-toggle-hide>${hideTxt ? '🙈 纯听力：开' : '👀 显示英文'}</button>
-      </div>
-      <h2 class="prompt-title">听一听，选出正确的插画</h2>
-      <div class="say-bar">
-        ${sayControls()}
-        <div class="sent-bubble${hideTxt ? ' hidden-text' : ''}" data-say>
-          ${hideTxt ? '🎧 仔细听，点喇叭可重播…' : highlightKw(p.en, p.kw, false)}
+      <div class="pane-ctrl">
+        <div class="mode-row">
+          <span class="mode-badge">🎧 听音找图 · ${esc(lesson.book.title)}</span>
+          <button class="mini-toggle${hideTxt ? ' on' : ''}" data-toggle-hide>${hideTxt ? '🙈 纯听力：开' : '👀 显示英文'}</button>
+        </div>
+        <h2 class="prompt-title">听一听，选出正确的插画</h2>
+        <div class="say-bar">
+          ${sayControls()}
+          <div class="sent-bubble${hideTxt ? ' hidden-text' : ''}" data-say>
+            ${hideTxt ? '🎧 仔细听，点喇叭可重播…' : highlightKw(p.en, p.kw, false)}
+          </div>
         </div>
       </div>
-      <div class="pic-grid">
-        ${step.opts.map((o, idx) => `
-          <button class="opt-card" data-opt="${idx}">
-            <span class="opt-num">${idx + 1}</span>
-            <img src="images/${o.img}" alt="Option ${idx + 1}">
-          </button>
-        `).join('')}
+      <div class="pane-art">
+        <div class="pic-grid">
+          ${step.opts.map((o, idx) => `
+            <button class="opt-card" data-opt="${idx}">
+              <span class="opt-num">${idx + 1}</span>
+              <img src="images/${o.img}" alt="Option ${idx + 1}">
+            </button>
+          `).join('')}
+        </div>
       </div>
     `;
   } else if (step.type === 'look') {
+    stage.classList.add('layout-art-left');
     const p = step.page;
     html = `
-      <div class="mode-row">
-        <span class="mode-badge">🖼️ 看图选句 · ${esc(lesson.book.title)}</span>
+      <div class="pane-art">
+        <div class="hero-pic-box">
+          <img src="images/${p.img}" alt="Illustration">
+        </div>
       </div>
-      <h2 class="prompt-title">这幅插画说的是哪一句话？</h2>
-      <div class="hero-pic-box">
-        <img src="images/${p.img}" alt="Illustration">
-      </div>
-      <div class="sent-list">
-        ${step.opts.map((o, idx) => `
-          <button class="sent-opt" data-opt="${idx}">
-            <span class="opt-num">${idx + 1}</span>
-            ${highlightKw(o.en, o.kw, false)}
-          </button>
-        `).join('')}
+      <div class="pane-ctrl">
+        <div class="mode-row">
+          <span class="mode-badge">🖼️ 看图选句 · ${esc(lesson.book.title)}</span>
+        </div>
+        <h2 class="prompt-title">这幅插画说的是哪一句话？</h2>
+        <div class="sent-list">
+          ${step.opts.map((o, idx) => `
+            <button class="sent-opt" data-opt="${idx}">
+              <span class="opt-num">${idx + 1}</span>
+              ${highlightKw(o.en, o.kw, false)}
+            </button>
+          `).join('')}
+        </div>
       </div>
     `;
   } else if (step.type === 'fill') {
+    stage.classList.add('layout-art-left');
     const p = step.page;
     html = `
-      <div class="mode-row">
-        <span class="mode-badge">✨ 词卡填空 · ${esc(lesson.book.title)}</span>
+      <div class="pane-art">
+        <div class="hero-pic-box">
+          <img src="images/${p.img}" alt="Illustration">
+        </div>
       </div>
-      <h2 class="prompt-title">看图听音，把关键词放进句子里</h2>
-      <div class="say-bar">
-        ${sayControls()}
-        <div class="sent-bubble" data-say>🎧 点喇叭听完整句子</div>
-      </div>
-      <div class="hero-pic-box">
-        <img src="images/${p.img}" alt="Illustration">
-      </div>
-      <div class="fill-sentence">
-        ${esc(p.blank.pre)}<span class="blank-slot" id="blankSlot">___</span>${esc(p.blank.post)}
-      </div>
-      <div class="tile-row">
-        ${step.words.map((w, idx) => `
-          <button class="word-tile" data-opt="${idx}">${esc(w)}</button>
-        `).join('')}
+      <div class="pane-ctrl">
+        <div class="mode-row">
+          <span class="mode-badge">✨ 词卡填空 · ${esc(lesson.book.title)}</span>
+        </div>
+        <h2 class="prompt-title">看图听音，把关键词放进句子里</h2>
+        <div class="say-bar">
+          ${sayControls()}
+          <div class="sent-bubble" data-say>🎧 点喇叭听完整句子</div>
+        </div>
+        <div class="fill-sentence">
+          ${esc(p.blank.pre)}<span class="blank-slot" id="blankSlot">___</span>${esc(p.blank.post)}
+        </div>
+        <div class="tile-row">
+          ${step.words.map((w, idx) => `
+            <button class="word-tile" data-opt="${idx}">${esc(w)}</button>
+          `).join('')}
+        </div>
       </div>
     `;
   } else if (step.type === 'quiz') {
+    stage.classList.add('layout-grid-right');
     const qz = step.quiz;
     html = `
-      <div class="mode-row">
-        <span class="mode-badge">🧩 绘本小测验 · ${esc(lesson.book.title)}</span>
-      </div>
-      <div class="say-bar">
-        ${sayControls()}
-        <div class="sent-bubble" data-say>
-          ${esc(qz.q)}
-          <span class="q-zh">${esc(qz.zh)}</span>
+      <div class="pane-ctrl">
+        <div class="mode-row">
+          <span class="mode-badge">🧩 绘本小测验 · ${esc(lesson.book.title)}</span>
+        </div>
+        <div class="say-bar">
+          ${sayControls()}
+          <div class="sent-bubble" data-say>
+            ${esc(qz.q)}
+            <span class="q-zh">${esc(qz.zh)}</span>
+          </div>
         </div>
       </div>
-      <div class="pic-grid">
-        ${step.opts.map((o, idx) => `
-          <button class="opt-card" data-opt="${idx}">
-            <span class="opt-num">${idx + 1}</span>
-            <img src="images/${o.img}" alt="Choice ${idx + 1}">
-          </button>
-        `).join('')}
+      <div class="pane-art">
+        <div class="pic-grid">
+          ${step.opts.map((o, idx) => `
+            <button class="opt-card" data-opt="${idx}">
+              <span class="opt-num">${idx + 1}</span>
+              <img src="images/${o.img}" alt="Choice ${idx + 1}">
+            </button>
+          `).join('')}
+        </div>
       </div>
     `;
   }
