@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sunny-book-v20261208a';
+const CACHE_NAME = 'sunny-book-v20261208b';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

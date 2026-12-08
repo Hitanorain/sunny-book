@@ -1462,7 +1462,7 @@ html.mouse .buddy-canvas { display: block; }
   .fill-sentence { font-size: 21px; }
 }
 
-/* ================= Landscape iPad & Wide Desktop Big-Picture Layout ================= */
+/* ================= Landscape iPad & Wide Desktop Balanced Big-Picture Layout ================= */
 @media (min-width: 760px) and (min-aspect-ratio: 11/10) {
   .book-cover-wrap {
     width: 134px;
@@ -1471,35 +1471,36 @@ html.mouse .buddy-canvas { display: block; }
 
   .lhead {
     max-width: 1140px;
-    padding: 10px 22px 4px;
+    padding: 12px 24px 6px;
   }
 
-  /* 1. Storybook: True Double-Page Open Book Spread (giant left picture, text & controls on right, no bottom footer) */
+  /* 1. Storybook: Centered Open-Book Spread (big art left, clean text+audio+dots right, outer < > arrows) */
   .lstage.layout-story #lFoot {
     display: none;
   }
   .lstage.layout-story .lbody {
     max-width: 1160px;
-    padding: 6px 20px 16px;
+    padding: 8px 24px 20px;
     justify-content: center;
   }
   .lstage.layout-story .book-viewport {
-    gap: 16px;
+    gap: 22px;
   }
   .lstage.layout-story .book-spread {
-    max-width: 1000px;
+    max-width: 960px;
     display: grid;
-    grid-template-columns: auto minmax(300px, 410px);
+    grid-template-columns: auto minmax(320px, 410px);
     align-items: center;
-    gap: 28px;
+    justify-content: center;
+    gap: 34px;
   }
   .lstage.layout-story .story-art-btn {
     padding: 12px;
     border-radius: 30px;
   }
   .lstage.layout-story .story-art-btn img {
-    width: min(46vw, calc(100dvh - 135px), 560px);
-    height: min(46vw, calc(100dvh - 135px), 560px);
+    width: min(44vw, calc(100dvh - 150px), 520px);
+    height: min(44vw, calc(100dvh - 150px), 520px);
     border-radius: 22px;
   }
   .lstage.layout-story .book-leaf-text {
@@ -1507,10 +1508,10 @@ html.mouse .buddy-canvas { display: block; }
   }
   .lstage.layout-story .story-text-card {
     max-width: none;
-    padding: 22px 22px 18px;
+    padding: 24px 24px 20px;
   }
   .lstage.layout-story .story-en {
-    font-size: clamp(26px, 2.6vw, 34px);
+    font-size: clamp(26px, 2.5vw, 34px);
   }
   .lstage.layout-story .story-zh {
     font-size: 18px;
@@ -1519,18 +1520,16 @@ html.mouse .buddy-canvas { display: block; }
   .lstage.layout-story .story-controls {
     margin-top: 16px;
   }
-  .lstage.layout-story .story-inline-nav {
-    display: flex;
-  }
   .lstage.layout-story .book-pager {
     width: 100%;
-    gap: 10px;
+    gap: 8px;
+    margin-top: 4px;
   }
 
-  /* 2. Picture Wall: Wide 3x2 gallery fitting cleanly above the fold */
+  /* 2. Picture Wall: Wide 3x2 gallery fitting cleanly in one screen */
   .lstage.layout-wall .lbody {
     max-width: 1060px;
-    padding: 4px 22px 10px;
+    padding: 4px 24px 10px;
     justify-content: center;
   }
   .lstage.layout-wall .wall-grid {
@@ -1547,67 +1546,77 @@ html.mouse .buddy-canvas { display: block; }
     margin: 0 auto;
   }
 
-  /* 3. Listen & Quiz: Prompt + Feedback/Check Card on Left, GIANT 2x2 Picture Grid on Right */
-  .lstage.layout-grid-right {
-    display: grid;
-    grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    gap: 14px 26px;
+  /* 3. Listen & Quiz: 100% Symmetrical Centered 1x4 Big Picture Row + Familiar Centered Bottom Bar */
+  .lstage.layout-4up .lbody {
     max-width: 1160px;
-    margin: 0 auto;
-    padding: 8px 22px 18px;
-    align-items: stretch;
+    padding: 8px 24px 18px;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
   }
-  .lstage.layout-grid-right .lbody,
+  .lstage.layout-4up .pane-ctrl {
+    width: 100%;
+    max-width: 780px;
+    align-items: center;
+    text-align: center;
+  }
+  .lstage.layout-4up .mode-row {
+    width: 100%;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .lstage.layout-4up .prompt-title {
+    margin: 2px 0 10px;
+    font-size: 22px;
+  }
+  .lstage.layout-4up .say-bar {
+    width: 100%;
+    justify-content: center;
+    margin-bottom: 0;
+  }
+  .lstage.layout-4up .sent-bubble {
+    flex: 0 1 560px;
+    text-align: left;
+    font-size: 23px;
+  }
+  .lstage.layout-4up .pane-art {
+    width: 100%;
+  }
+  .lstage.layout-4up .pic-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    width: 100%;
+    max-width: min(1120px, calc((100dvh - 340px) * 4.2));
+  }
+  .lstage.layout-4up .opt-card {
+    padding: 8px;
+    border-radius: 22px;
+  }
+  .lstage.layout-4up .foot-in {
+    max-width: 780px;
+  }
+
+  /* 4. Look & Fill: Tightly Balanced & Dead-Centered Two-Column Stage (no floating bottom gap!) */
+  .lstage.layout-art-left {
+    display: grid;
+    grid-template-columns: auto minmax(350px, 440px);
+    grid-template-rows: auto auto;
+    align-content: center;
+    justify-content: center;
+    gap: 16px 38px;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 24px 24px;
+  }
   .lstage.layout-art-left .lbody {
     display: contents;
   }
-  .lstage.layout-grid-right .pane-ctrl {
-    grid-column: 1;
-    grid-row: 1;
-    justify-content: center;
-  }
-  .lstage.layout-grid-right .pane-art {
-    grid-column: 2;
-    grid-row: 1 / -1;
-  }
-  .lstage.layout-grid-right #lFoot {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .lstage.layout-grid-right .pic-grid {
-    width: min(100%, calc(100dvh - 102px), 680px);
-    max-width: none;
-    gap: 14px;
-  }
-  .lstage.layout-grid-right .opt-card {
-    padding: 9px;
-    border-radius: 24px;
-  }
-  .lstage.layout-grid-right .say-bar {
-    flex-direction: row;
-    align-items: center;
-  }
-  .lstage.layout-grid-right .sent-bubble {
-    flex-basis: 100%;
-    font-size: 23px;
-    padding: 14px 16px;
-  }
-
-  /* 4. Look & Fill: GIANT Hero Picture on Left, Choices + Feedback/Check Card on Right */
-  .lstage.layout-art-left {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
-    grid-template-rows: 1fr auto;
-    gap: 14px 28px;
-    max-width: 1160px;
-    margin: 0 auto;
-    padding: 8px 22px 18px;
-    align-items: stretch;
-  }
   .lstage.layout-art-left .pane-art {
     grid-column: 1;
-    grid-row: 1 / -1;
+    grid-row: 1 / 3;
+    align-self: center;
   }
   .lstage.layout-art-left .pane-ctrl {
     grid-column: 2;
@@ -1617,33 +1626,26 @@ html.mouse .buddy-canvas { display: block; }
   .lstage.layout-art-left #lFoot {
     grid-column: 2;
     grid-row: 2;
+    border: 2px solid var(--line);
+    border-bottom-width: 5px;
+    border-radius: 20px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow-card);
+  }
+  .lstage.layout-art-left #lFoot.ok {
+    border-color: var(--green);
+  }
+  .lstage.layout-art-left #lFoot.bad {
+    border-color: var(--red);
   }
   .lstage.layout-art-left .hero-pic-box {
     margin-bottom: 0;
   }
   .lstage.layout-art-left .hero-pic-box img {
-    width: min(46vw, calc(100dvh - 118px), 540px);
-    height: min(46vw, calc(100dvh - 118px), 540px);
+    width: min(42vw, calc(100dvh - 165px), 490px);
+    height: min(42vw, calc(100dvh - 165px), 490px);
     border-radius: 28px;
     border-width: 4px;
     box-shadow: 0 8px 0 var(--line), 0 14px 30px rgba(96, 68, 28, 0.12);
-  }
-
-  /* Shared floating side-column Check/Feedback card in landscape */
-  .lstage.layout-grid-right #lFoot,
-  .lstage.layout-art-left #lFoot {
-    border: 2px solid var(--line);
-    border-bottom-width: 5px;
-    border-radius: 22px;
-    padding: 14px 16px;
-    box-shadow: var(--shadow-card);
-  }
-  .lstage.layout-grid-right #lFoot.ok,
-  .lstage.layout-art-left #lFoot.ok {
-    border-color: var(--green);
-  }
-  .lstage.layout-grid-right #lFoot.bad,
-  .lstage.layout-art-left #lFoot.bad {
-    border-color: var(--red);
   }
 }

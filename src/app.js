@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261208a';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261208b';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +7,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261208a';
-import { initSunnyBuddy } from './buddy.js?v=20261208a';
+} from './audio.js?v=20261208b';
+import { initSunnyBuddy } from './buddy.js?v=20261208b';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -16,7 +16,7 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261208a';
+} from './offline.js?v=20261208b';
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {
@@ -397,10 +397,6 @@ function renderStep(turnDir = 0) {
               </div>
               <div class="book-pager">
                 <div class="page-dots">${dotsHtml}</div>
-                <div class="story-inline-nav">
-                  <button class="inline-turn-btn" data-page-prev${isFirst ? ' disabled' : ''}>‹ 上一页</button>
-                  <button class="inline-turn-btn next" data-page-next>${isLastPage ? '看绘本总览 ★' : `下一页 ›`}</button>
-                </div>
                 <div class="swipe-tip">👈 左右滑动绘本 或 点击两侧箭头翻页 👉</div>
               </div>
             </div>
@@ -439,7 +435,7 @@ function renderStep(turnDir = 0) {
     mainBtn.textContent = '读完这本绘本啦 ✓';
     mainBtn.disabled = false;
   } else if (step.type === 'listen') {
-    stage.classList.add('layout-grid-right');
+    stage.classList.add('layout-4up');
     const p = step.page;
     const hideTxt = state.set.hideListenText;
     html = `
@@ -520,7 +516,7 @@ function renderStep(turnDir = 0) {
       </div>
     `;
   } else if (step.type === 'quiz') {
-    stage.classList.add('layout-grid-right');
+    stage.classList.add('layout-4up');
     const qz = step.quiz;
     html = `
       <div class="pane-ctrl">

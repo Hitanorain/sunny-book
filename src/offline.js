@@ -2,9 +2,9 @@
 // Registers Service Worker, requests persistent storage, and incrementally downloads
 // all storybook illustrations + studio bilingual audio clips into CacheStorage for instant offline use.
 
-import { BOOKS } from './books.js?v=20261208a';
+import { BOOKS } from './books.js?v=20261208b';
 
-export const CACHE_VERSION = '20261208a';
+export const CACHE_VERSION = '20261208b';
 export const CACHE_NAME = `sunny-book-v${CACHE_VERSION}`;
 
 const listeners = new Set();
