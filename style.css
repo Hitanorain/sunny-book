@@ -1526,11 +1526,16 @@ html.mouse .buddy-canvas { display: block; }
     margin-top: 4px;
   }
 
-  /* 2. Picture Wall: Wide 3x2 gallery fitting cleanly in one screen */
-  .lstage.layout-wall .lbody {
-    max-width: 1060px;
-    padding: 4px 24px 10px;
+  /* 2. Picture Wall: Wide 3x2 gallery + elevated centered finish card */
+  .lstage.layout-wall {
     justify-content: center;
+    gap: 14px;
+    padding-bottom: 20px;
+  }
+  .lstage.layout-wall .lbody {
+    flex: 0 0 auto;
+    max-width: 1060px;
+    padding: 4px 24px 4px;
   }
   .lstage.layout-wall .wall-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1541,16 +1546,28 @@ html.mouse .buddy-canvas { display: block; }
     gap: 5px;
   }
   .lstage.layout-wall .wall-card img {
-    width: min(100%, calc((100dvh - 360px) / 2), 230px);
-    height: min(100%, calc((100dvh - 360px) / 2), 230px);
+    width: min(100%, calc((100dvh - 365px) / 2), 220px);
+    height: min(100%, calc((100dvh - 365px) / 2), 220px);
     margin: 0 auto;
   }
+  .lstage.layout-wall #lFoot {
+    width: min(100% - 48px, 520px);
+    margin: 0 auto;
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
 
-  /* 3. Listen & Quiz: 100% Symmetrical Centered 1x4 Big Picture Row + Familiar Centered Bottom Bar */
-  .lstage.layout-4up .lbody {
-    max-width: 1160px;
-    padding: 8px 24px 18px;
+  /* 3. Listen & Quiz: 100% Symmetrical Centered 1x4 Big Picture Row + Elevated Centered Check Card */
+  .lstage.layout-4up {
     justify-content: center;
+    gap: 22px;
+    padding-bottom: 28px;
+  }
+  .lstage.layout-4up .lbody {
+    flex: 0 0 auto;
+    max-width: 1160px;
+    padding: 4px 24px 0;
     align-items: center;
     gap: 18px;
   }
@@ -1593,8 +1610,36 @@ html.mouse .buddy-canvas { display: block; }
     padding: 8px;
     border-radius: 22px;
   }
-  .lstage.layout-4up .foot-in {
-    max-width: 780px;
+  .lstage.layout-4up #lFoot {
+    width: min(100% - 48px, 640px);
+    margin: 0 auto;
+    border: 2px solid var(--line);
+    border-bottom-width: 5px;
+    border-radius: 22px;
+    padding: 14px 18px;
+    box-shadow: var(--shadow-card);
+  }
+  .lstage.layout-4up #lFoot.ok {
+    border-color: var(--green);
+  }
+  .lstage.layout-4up #lFoot.bad {
+    border-color: var(--red);
+  }
+
+  /* 5. Finish screen: elevate buttons right beneath summary tiles */
+  #finish {
+    justify-content: center;
+  }
+  #finish .finish-body {
+    flex: 0 0 auto;
+    padding-bottom: 22px;
+  }
+  #finish .foot {
+    width: min(100% - 48px, 560px);
+    margin: 0 auto;
+    background: transparent;
+    border: 0;
+    padding: 0 0 24px;
   }
 
   /* 4. Look & Fill: Tightly Balanced & Dead-Centered Two-Column Stage (no floating bottom gap!) */

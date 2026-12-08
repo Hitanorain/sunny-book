@@ -4,7 +4,7 @@ try {
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
 } catch (_) {}
 
-const ASSET_VER = '20261208b';
+const ASSET_VER = '20261208c';
 const SR = 22050;
 let audioEl = new Audio();
 audioEl.preload = 'auto';
