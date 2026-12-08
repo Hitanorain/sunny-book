@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261208c';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261208d';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +7,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261208c';
-import { initSunnyBuddy } from './buddy.js?v=20261208c';
+} from './audio.js?v=20261208d';
+import { initSunnyBuddy } from './buddy.js?v=20261208d';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -16,7 +16,7 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261208c';
+} from './offline.js?v=20261208d';
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {

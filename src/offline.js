@@ -1,11 +1,13 @@
-// SunnyBook Offline Cache Manager:
-// Registers Service Worker, requests persistent storage, and incrementally downloads
-// all storybook illustrations + studio bilingual audio clips into CacheStorage for instant offline use.
+// SunnyBook Offline Cache Manager (Two-Tier Incremental Caching):
+// - APP_CACHE stores tiny HTML/CSS/JS shell (updated on code releases).
+// - MEDIA_CACHE permanently stores images/*.webp and audio/*.mp3 so UI/layout tweaks NEVER
+//   re-download media, and adding new Level A units only downloads the newly added files!
 
-import { BOOKS } from './books.js?v=20261208c';
+import { BOOKS } from './books.js?v=20261208d';
 
-export const CACHE_VERSION = '20261208c';
-export const CACHE_NAME = `sunny-book-v${CACHE_VERSION}`;
+export const APP_VERSION = '20261208d';
+export const APP_CACHE = `sunny-book-app-v${APP_VERSION}`;
+export const MEDIA_CACHE = 'sunny-book-media-v1';
 
 const listeners = new Set();
 
@@ -41,19 +43,19 @@ export function onOfflineStatus(fn) {
   return () => listeners.delete(fn);
 }
 
-export function collectAllAssets() {
-  const urls = new Set([
+export function collectAssets() {
+  const appUrls = [
     './',
     'index.html',
-    `style.css?v=${CACHE_VERSION}`,
-    `audio/manifest.js?v=${CACHE_VERSION}`,
-    `src/app.js?v=${CACHE_VERSION}`,
-    `src/books.js?v=${CACHE_VERSION}`,
-    `src/audio.js?v=${CACHE_VERSION}`,
-    `src/buddy.js?v=${CACHE_VERSION}`,
-    `src/offline.js?v=${CACHE_VERSION}`,
+    `style.css?v=${APP_VERSION}`,
+    `audio/manifest.js?v=${APP_VERSION}`,
+    `src/app.js?v=${APP_VERSION}`,
+    `src/books.js?v=${APP_VERSION}`,
+    `src/audio.js?v=${APP_VERSION}`,
+    `src/buddy.js?v=${APP_VERSION}`,
+    `src/offline.js?v=${APP_VERSION}`,
     'manifest.json',
-  ]);
+  ];
 
   const imgs = new Set();
   for (const b of BOOKS) {
@@ -62,14 +64,27 @@ export function collectAllAssets() {
       if (p.img) imgs.add(p.img);
     }
   }
-  imgs.forEach(f => urls.add(`images/${f}`));
-
   const auds = window.AUDIO_MANIFEST ? Array.from(window.AUDIO_MANIFEST) : [];
-  auds.forEach(k => urls.add(`audio/${k}.mp3?v=${CACHE_VERSION}`));
+
+  const mediaUrls = [
+    ...Array.from(imgs).map(f => `images/${f}`),
+    ...auds.map(k => `audio/${k}.mp3`),
+  ];
 
   status.imgCount = imgs.size;
   status.audCount = auds.length;
-  return Array.from(urls);
+  return { appUrls, mediaUrls };
+}
+
+async function getCachedPathSet(cacheName, includeSearch) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  const set = new Set();
+  for (const r of keys) {
+    const u = new URL(r.url);
+    set.add(includeSearch ? (u.pathname + u.search) : u.pathname);
+  }
+  return { cache, set };
 }
 
 export async function initOfflineSupport({ autoStart = true } = {}) {
@@ -79,7 +94,6 @@ export async function initOfflineSupport({ autoStart = true } = {}) {
     return;
   }
 
-  // Register Service Worker
   if ('serviceWorker' in navigator) {
     try {
       await navigator.serviceWorker.register('./sw.js', { scope: './' });
@@ -87,7 +101,6 @@ export async function initOfflineSupport({ autoStart = true } = {}) {
     } catch (_) {}
   }
 
-  // Ask browser for persistent storage so iPad/Chrome keeps cached storybooks long-term
   if (navigator.storage && navigator.storage.persist) {
     try {
       status.persisted = await navigator.storage.persist();
@@ -97,7 +110,6 @@ export async function initOfflineSupport({ autoStart = true } = {}) {
   await checkCacheStatus();
 
   if (autoStart && status.cached < status.total && navigator.onLine !== false) {
-    // Brief polite delay so first paint & cover images load first
     setTimeout(() => {
       if (!paused && status.cached < status.total) startOfflineDownload();
     }, 900);
@@ -106,29 +118,26 @@ export async function initOfflineSupport({ autoStart = true } = {}) {
 
 export async function checkCacheStatus() {
   if (!status.supported) return getOfflineStatus();
-  const assets = collectAllAssets();
-  status.total = assets.length;
+  const { appUrls, mediaUrls } = collectAssets();
+  status.total = appUrls.length + mediaUrls.length;
   status.state = 'checking';
   emit();
 
   try {
-    const cache = await caches.open(CACHE_NAME);
-    const existingKeys = await cache.keys();
-    const existingPaths = new Set(existingKeys.map(r => {
-      const u = new URL(r.url);
-      return u.pathname + u.search;
-    }));
-    const existingNoQuery = new Set(existingKeys.map(r => new URL(r.url).pathname));
+    const { set: appSet } = await getCachedPathSet(APP_CACHE, true);
+    const { set: mediaSet } = await getCachedPathSet(MEDIA_CACHE, false);
 
     let hit = 0;
-    for (const rel of assets) {
+    for (const rel of appUrls) {
       const abs = new URL(rel, window.location.href);
-      if (existingPaths.has(abs.pathname + abs.search) || existingNoQuery.has(abs.pathname)) {
-        hit++;
-      }
+      if (appSet.has(abs.pathname + abs.search)) hit++;
+    }
+    for (const rel of mediaUrls) {
+      const abs = new URL(rel, window.location.href);
+      if (mediaSet.has(abs.pathname)) hit++;
     }
     status.cached = hit;
-    status.state = hit >= assets.length ? 'done' : 'idle';
+    status.state = hit >= status.total ? 'done' : 'idle';
   } catch (_) {
     status.state = 'idle';
   }
@@ -141,37 +150,34 @@ export async function startOfflineDownload({ concurrency = 4 } = {}) {
   paused = false;
   running = true;
 
-  const assets = collectAllAssets();
-  status.total = assets.length;
+  const { appUrls, mediaUrls } = collectAssets();
+  status.total = appUrls.length + mediaUrls.length;
   status.failed = 0;
   status.state = 'downloading';
   emit();
 
   try {
-    const cache = await caches.open(CACHE_NAME);
-    const existingKeys = await cache.keys();
-    const existingExact = new Set(existingKeys.map(r => {
-      const u = new URL(r.url);
-      return u.pathname + u.search;
-    }));
-    const existingNoQuery = new Set(existingKeys.map(r => new URL(r.url).pathname));
+    const { cache: appCache, set: appSet } = await getCachedPathSet(APP_CACHE, true);
+    const { cache: mediaCache, set: mediaSet } = await getCachedPathSet(MEDIA_CACHE, false);
 
-    const missing = [];
+    const queue = [];
     let cachedCount = 0;
-    for (const rel of assets) {
+
+    for (const rel of appUrls) {
       const abs = new URL(rel, window.location.href);
-      const isMedia = /\.(webp|mp3)$/i.test(abs.pathname);
-      const has = isMedia
-        ? (existingExact.has(abs.pathname + abs.search) || existingNoQuery.has(abs.pathname))
-        : existingExact.has(abs.pathname + abs.search);
-      if (has) cachedCount++;
-      else missing.push(rel);
+      if (appSet.has(abs.pathname + abs.search)) cachedCount++;
+      else queue.push({ rel, cache: appCache, key: rel });
+    }
+    for (const rel of mediaUrls) {
+      const abs = new URL(rel, window.location.href);
+      if (mediaSet.has(abs.pathname)) cachedCount++;
+      else queue.push({ rel, cache: mediaCache, key: abs.origin + abs.pathname });
     }
 
     status.cached = cachedCount;
     emit();
 
-    if (!missing.length) {
+    if (!queue.length) {
       status.state = 'done';
       running = false;
       emit();
@@ -184,12 +190,12 @@ export async function startOfflineDownload({ concurrency = 4 } = {}) {
     async function worker() {
       while (!paused) {
         const idx = cursor++;
-        if (idx >= missing.length) break;
-        const rel = missing[idx];
+        if (idx >= queue.length) break;
+        const job = queue[idx];
         try {
-          const resp = await fetch(rel, { cache: 'no-cache' });
+          const resp = await fetch(job.rel);
           if (resp && resp.ok) {
-            await cache.put(rel, resp);
+            await job.cache.put(job.key, resp);
             status.cached++;
           } else {
             status.failed++;
@@ -205,15 +211,11 @@ export async function startOfflineDownload({ concurrency = 4 } = {}) {
       }
     }
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, missing.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
 
-    if (paused) {
-      status.state = 'paused';
-    } else if (status.cached >= status.total) {
-      status.state = 'done';
-    } else {
-      status.state = 'idle';
-    }
+    if (paused) status.state = 'paused';
+    else if (status.cached >= status.total) status.state = 'done';
+    else status.state = 'idle';
   } catch (_) {
     status.state = 'error';
   } finally {

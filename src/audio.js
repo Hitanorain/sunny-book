@@ -4,7 +4,10 @@ try {
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
 } catch (_) {}
 
-const ASSET_VER = '20261208c';
+// Audio files use clean URLs so permanent MEDIA_CACHE never re-downloads unchanged clips on UI updates.
+// Only if a specific clip is ever re-recorded in place, add its key here (e.g. { en_foo: 2 }).
+const CLIP_REV = {};
+const audioUrl = key => CLIP_REV[key] ? `audio/${key}.mp3?r=${CLIP_REV[key]}` : `audio/${key}.mp3`;
 const SR = 22050;
 let audioEl = new Audio();
 audioEl.preload = 'auto';
@@ -56,7 +59,7 @@ export function hasStudioClip(key) {
 
 export function prefetchClip(key) {
   if (hasStudioClip(key)) {
-    fetch(`audio/${key}.mp3?v=${ASSET_VER}`).catch(() => {});
+    fetch(audioUrl(key)).catch(() => {});
   }
 }
 
@@ -160,7 +163,7 @@ function playNext() {
   currentItem = item;
   if (item.key && hasStudioClip(item.key)) {
     item.usingStudio = true;
-    audioEl.src = `audio/${item.key}.mp3?v=${ASSET_VER}`;
+    audioEl.src = audioUrl(item.key);
     const base = isLegacySlowClip(item.key) ? 1.12 : 1.0;
     const rawRate = item.slow ? base * 0.72 : base * speechRate;
     const r = Math.max(0.55, Math.min(1.5, rawRate));
