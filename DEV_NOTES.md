@@ -11,7 +11,7 @@
 - **线上地址**：`https://hitanorain.github.io/sunny-book/`
 - **游戏大厅主页**：`C:\Users\GXY\Gemini\Hitanorain.github.io`（已集成 SunnyBook 卡片与 `thumbs/sunny-book.jpg`）
 - **架构特点**：纯静态零构建（原生 HTML + CSS + ES Modules + WebAudio + Service Worker），可直接用 `python -m http.server 8765` 本地预览。
-- **当前规模（13 单元）**：`images/*.webp` 共 **78** 张（`768×768`），`audio/*.mp3` 共 **320** 条（含 12 条中英文随机完课语音）。
+- **当前规模（23 单元 · `A1–A4`）**：`images/*.webp` 共 **138** 张（`768×768`），`audio/*.mp3` 共 **546** 条（含 12 条中英文随机完课语音）。
 
 ---
 
@@ -23,10 +23,10 @@
 2. **图文严格一致**：每页核心动作、颜色、大小比例、**数量（如数数单元）** 必须与英文句 100% 对齐。
 3. **数据字段一致**：`src/books.js` 中每页 `kw` 必须原样出现在 `en` 句子里，并与 `blank.answer`、`img` 文件名及音频 key 完全对应；同一单元的干扰项不重义、不产生歧义。
 
-### Step 2：批量生成插画（Gemini Nano Banana 2.1）
-- **参考脚本**：`tools/make-images-batch2.py`
+### Step 2：批量生成插画（Gemini Nano Banana 3）
+- **参考脚本**：`tools/make-images-batch3.py`（支持单参考图与双主角参考图）
 - **API 端点**：`https://generativelanguage.googleapis.com/v1beta/interactions`
-- **模型**：`gemini-nano-banana-2.1`
+- **模型**：`gemini-nano-banana-3`（已实测上线，与现有绘本画风及 Lulu/Leo 角色高度一致；Batch 3 全部 60 张均由其生成）。
 - **密钥位置**：`C:\Users\GXY\.secrets\gemini-key.txt`
 - **风格与角色一致性**：
   - 每次调用传入 1 张现有插画作为参考图（`type: "image", mime_type: "image/jpeg"`），确保全书保持统一的温暖水粉/水彩儿童绘本画风，且画面 **ZERO text / ZERO letters / ZERO numbers / ZERO watermarks**。

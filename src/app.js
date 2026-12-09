@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261208d';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261209a';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +7,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261208d';
-import { initSunnyBuddy } from './buddy.js?v=20261208d';
+} from './audio.js?v=20261209a';
+import { initSunnyBuddy } from './buddy.js?v=20261209a';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -16,7 +16,7 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261208d';
+} from './offline.js?v=20261209a';
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {
@@ -143,8 +143,27 @@ function renderHome() {
     </nav>
   `;
 
+  const stageMeta = Object.fromEntries(STAGES.map(st => [st.id, st]));
+  let lastStage = '';
+
   const booksHtml = BOOKS.map((book, bi) => {
     if (activeStage !== 'all' && book.stage !== activeStage) return '';
+    let dividerHtml = '';
+    if (book.stage !== lastStage) {
+      lastStage = book.stage;
+      const sm = stageMeta[book.stage];
+      if (sm) {
+        dividerHtml = `
+          <div class="stage-divider">
+            <div class="stage-divider-top">
+              <span class="stage-divider-name">${esc(sm.name)}</span>
+              <span class="stage-divider-badge">${esc(sm.badge)}</span>
+            </div>
+            ${sm.desc ? `<div class="stage-divider-desc">${esc(sm.desc)}</div>` : ''}
+          </div>
+        `;
+      }
+    }
     const completed = Math.min(state.done[book.id] || 0, STATIONS.length);
     const allDone = completed >= STATIONS.length;
     const stationsHtml = STATIONS.map((st, si) => {
@@ -162,7 +181,7 @@ function renderHome() {
       `;
     }).join('');
 
-    return `
+    return `${dividerHtml}
       <article class="book-card" style="--bc:${book.color};--bcd:${book.colorDark};--bsoft:${book.colorSoft}">
         <div class="book-top">
           <div class="book-cover-wrap">

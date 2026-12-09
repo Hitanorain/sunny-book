@@ -350,6 +350,44 @@ img {
   gap: 22px;
 }
 
+.stage-divider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  margin-top: 8px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fffaf0 0%, #fff3db 100%);
+  border: 2px solid #f2dfb6;
+}
+.stage-divider:first-child { margin-top: 0; }
+.stage-divider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.stage-divider-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.stage-divider-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--sun-d);
+  background: #fff;
+  border: 1.5px solid #f0d7a3;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.stage-divider-desc {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
 .book-card {
   background: var(--paper);
   border: 2px solid var(--line);

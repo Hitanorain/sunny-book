@@ -15,11 +15,12 @@
 
 ---
 
-## 当前已上线（13 单元）
+## 当前已上线（23 单元 · `A1–A4` 严格递增）
 
-- **A1 起步**：Unit 1 五彩世界 · Unit 2 一起数一数 · Unit 3 我的家人 · Unit 4 大与小
-- **A2 成长**：Unit 5 香甜水果 · Unit 6 我的心情 · Unit 7 动物本领大 · Unit 8 快乐农场 · Unit 9 看天气
-- **A3/A4 拓展**：Unit 10 交通工具 · Unit 11 我的一天 · Unit 12 穿好衣服 · Unit 13 小猫莫莫在哪里？
+- **🌱 A1 起步（8 单元）**：`A1-1` 五彩世界 · `A1-2` 一起数一数 · `A1-3` 我的家人 · `A1-4` 看看我 · `A1-5` 我的玩具 · `A1-6` 我的教室 · `A1-7` 大与小 · `A1-8` 冷与热
+- **🌿 A2 成长（8 单元）**：`A2-1` 香甜水果 · `A2-2` 我的心情 · `A2-3` 动物本领大 · `A2-4` 快乐农场 · `A2-5` 看天气 · `A2-6` 身边的形状 · `A2-7` 温馨小家 · `A2-8` 美味早餐
+- **🌳 A3 拓展（6 单元）**：`A3-1` 交通工具 · `A3-2` 穿好衣服 · `A3-3` 花园小虫子 · `A3-4` 奇妙海洋 · `A3-5` 我的一天 · `A3-6` 海滩时光
+- **🚀 A4 冲刺（1 单元）**：`A4-1` 小猫莫莫在哪里？
 
 ---
 
@@ -32,17 +33,19 @@
 
 ---
 
-## 下一批推荐扩充单元（Unit 14–25 候选）
+## 编排与编号规范（三层严格递增）
 
-1. `Look at Me`（身体五官：`eyes / ears / nose / mouth / hands / feet`）
-2. `My Toys`（玩具：`ball / kite / robot / drum / blocks / teddy bear`）
-3. `Shapes Around Me`（形状与实物：`circle / square / triangle / rectangle / star / oval`）
-4. `Hot and Cold`（冷热生活认知：`hot soup / hot tea / hot cocoa / cold ice / cold snow / cold juice`）
-5. `In the Sea`（海洋生物：`whale / dolphin / shark / octopus / crab / shell`）
-6. `Little Bugs`（昆虫认知：`bee / ant / butterfly / ladybug / snail / spider`）
-7. `My Classroom`（教室用品：`pencil / crayon / book / ruler / scissors / bag`）
-8. `Breakfast Time`（早餐与饮食：`milk / bread / egg / pancake / juice / cereal`）
-9. `In My House`（居家房间：`kitchen / bedroom / bathroom / living room / garden / door`）
-10. `At the Beach`（海滩活动：`dig / build / swim / find / play / fly`）
-11. `Good Night`（睡前晚安：`moon / stars / bed / story / teddy / light`）
-12. `When I Grow Up`（职业启蒙：`doctor / firefighter / pilot / teacher / cook / astronaut`）
+为避免跨批次扩充造成“难度锯齿波动”，全馆采用**阶段独立编号（`A1-1` / `A2-1` / `A3-1` / `A4-1`）+ 三层严格递增**规则：
+1. **全局顺排**：`src/books.js` 的 `BOOKS` 数组与首页始终严格按 `A1 起步 → A2 成长 → A3 拓展 → A4 冲刺` 排列，新单元直接归队插入对应阶段，不按上线时间追加到末尾。
+2. **阶段内递增**：同一阶段内按句长、句型变化度与词汇难度由易到难排序。
+3. **单本内递增**：每本 6 页按短词/高频词 → 长词/双词短语（或自然认知顺序）编排。
+4. **进度保护**：归队重排时只调整展示 `badge` 与数组位置，**严禁修改已有单元的 `book.id`**（用户进度按 `book.id` 存储）。
+
+---
+
+## 下一批扩充状态
+
+- **Batch 3（10 个新单元，✅ 已上线）**：已用 Nano Banana 3（60 张插画）+ Gemini 3.8 Flash TTS（226 条双语音频）完成生成并按 `A1–A4` 严格递增归队，详见 [BATCH3_SPEC.md](BATCH3_SPEC.md)。
+- **Batch 4+ 候选**：
+  1. `Good Night`（睡前晚安：`moon / stars / bed / story / teddy / light`，适合 A4）
+  2. `When I Grow Up`（职业启蒙：`doctor / firefighter / pilot / teacher / cook / astronaut`，适合 A4）
