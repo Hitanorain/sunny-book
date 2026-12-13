@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261209a';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261212a';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +7,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261209a';
-import { initSunnyBuddy } from './buddy.js?v=20261209a';
+} from './audio.js?v=20261212a';
+import { initSunnyBuddy } from './buddy.js?v=20261212a';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -16,7 +16,7 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261209a';
+} from './offline.js?v=20261212a';
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {
@@ -25,6 +25,8 @@ const DEFAULT_STATE = {
   streak: 0,
   lastDay: '',
   stage: 'all',
+  lastBookId: '',
+  lastStIdx: 0,
   set: {
     showZh: true,
     hideListenText: false,
@@ -40,6 +42,8 @@ let lesson = null;
 let lastPraiseIdx = -1;
 let lastWinIdx = -1;
 let toastTimer = 0;
+let pendingAutoScrollBookId = '';
+let userScrolledHome = false;
 
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -82,10 +86,69 @@ function syncAudioSettings() {
   });
 }
 
-function showScreen(id) {
+function showScreen(id, { scrollTop = true } = {}) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-  window.scrollTo(0, 0);
+  if (scrollTop) window.scrollTo(0, 0);
   updateBgm(id === 'home');
+}
+
+function getResumeTarget() {
+  const hasAnyDone = Object.values(state.done || {}).some(v => v > 0);
+  if (!state.lastBookId && !hasAnyDone) return null;
+
+  const findNextUnfinished = startIdx => {
+    for (let offset = 0; offset < BOOKS.length; offset++) {
+      const bi = (startIdx + offset) % BOOKS.length;
+      const c = Math.min(state.done[BOOKS[bi].id] || 0, STATIONS.length);
+      if (c < STATIONS.length) {
+        return { bookIdx: bi, book: BOOKS[bi], stIdx: c, allCleared: false };
+      }
+    }
+    return null;
+  };
+
+  if (state.lastBookId) {
+    const lastIdx = BOOKS.findIndex(b => b.id === state.lastBookId);
+    if (lastIdx >= 0) {
+      const lastBook = BOOKS[lastIdx];
+      const c = Math.min(state.done[lastBook.id] || 0, STATIONS.length);
+      if (c < STATIONS.length) {
+        return { bookIdx: lastIdx, book: lastBook, stIdx: c, allCleared: false };
+      }
+      const next = findNextUnfinished((lastIdx + 1) % BOOKS.length);
+      if (next) return next;
+      return { bookIdx: lastIdx, book: lastBook, stIdx: 0, allCleared: true };
+    }
+  }
+
+  let inProgressIdx = -1;
+  let lastCompletedIdx = -1;
+  for (let i = 0; i < BOOKS.length; i++) {
+    const c = Math.min(state.done[BOOKS[i].id] || 0, STATIONS.length);
+    if (c > 0 && c < STATIONS.length && inProgressIdx === -1) inProgressIdx = i;
+    if (c >= STATIONS.length) lastCompletedIdx = i;
+  }
+  if (inProgressIdx >= 0) {
+    const b = BOOKS[inProgressIdx];
+    return { bookIdx: inProgressIdx, book: b, stIdx: state.done[b.id] || 0, allCleared: false };
+  }
+  if (lastCompletedIdx >= 0) {
+    const next = findNextUnfinished((lastCompletedIdx + 1) % BOOKS.length);
+    if (next) return next;
+    const b = BOOKS[lastCompletedIdx];
+    return { bookIdx: lastCompletedIdx, book: b, stIdx: 0, allCleared: true };
+  }
+  return null;
+}
+
+function scrollToBookCard(bookId, { smooth = false } = {}) {
+  const card = document.querySelector(`.book-card[data-book-id="${CSS.escape(bookId)}"]`);
+  if (!card) return false;
+  const topbar = document.querySelector('.topbar');
+  const offset = (topbar ? topbar.getBoundingClientRect().height : 64) + 16;
+  const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY - offset);
+  window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+  return true;
 }
 
 function showToast(msg) {
@@ -123,7 +186,7 @@ function totalProgress() {
   return [done, total];
 }
 
-function renderHome() {
+function renderHome({ focusResume = false } = {}) {
   const [done, total] = totalProgress();
   $('#hXp span').textContent = state.xp;
   const y = new Date(); y.setDate(y.getDate() - 1);
@@ -131,6 +194,12 @@ function renderHome() {
   $('#hStreak span').textContent = state.streak;
   $('#hStreak').classList.toggle('off', !streakActive);
   $('#hMusic').classList.toggle('off', !state.set.music);
+
+  const resume = getResumeTarget();
+  if (focusResume && resume && state.stage && state.stage !== 'all' && state.stage !== resume.book.stage) {
+    state.stage = resume.book.stage;
+    saveState();
+  }
 
   const activeStage = state.stage || 'all';
   const stageTabsHtml = `
@@ -142,6 +211,21 @@ function renderHome() {
       `).join('')}
     </nav>
   `;
+
+  const resumeBannerHtml = resume ? `
+    <section class="resume-bar" style="--bc:${resume.book.color};--bcd:${resume.book.colorDark};--bsoft:${resume.book.colorSoft}">
+      <img class="resume-thumb" src="images/${resume.book.cover}" alt="${esc(resume.book.title)}">
+      <div class="resume-info">
+        <div class="resume-tag">${resume.allCleared ? '🎉 全馆已通关 · 去复习' : '📍 上次学到这里'}</div>
+        <div class="resume-title">${esc(resume.book.badge)} · ${esc(resume.book.titleZh)}</div>
+        <div class="resume-next">下一关：${STATIONS[resume.stIdx].icon} ${esc(STATIONS[resume.stIdx].name)}（${esc(STATIONS[resume.stIdx].en)}）</div>
+      </div>
+      <div class="resume-actions">
+        <button class="resume-go" data-resume-go="${resume.bookIdx}" data-resume-st="${resume.stIdx}">▶ 继续学习</button>
+        <button class="resume-loc" data-resume-loc="${esc(resume.book.id)}" title="定位到这本绘本">定位</button>
+      </div>
+    </section>
+  ` : '';
 
   const stageMeta = Object.fromEntries(STAGES.map(st => [st.id, st]));
   let lastStage = '';
@@ -166,6 +250,7 @@ function renderHome() {
     }
     const completed = Math.min(state.done[book.id] || 0, STATIONS.length);
     const allDone = completed >= STATIONS.length;
+    const isResumeCard = !!(resume && resume.book.id === book.id);
     const stationsHtml = STATIONS.map((st, si) => {
       let cls = 'locked';
       if (si < completed) cls = 'done';
@@ -182,14 +267,17 @@ function renderHome() {
     }).join('');
 
     return `${dividerHtml}
-      <article class="book-card" style="--bc:${book.color};--bcd:${book.colorDark};--bsoft:${book.colorSoft}">
+      <article class="book-card${isResumeCard ? ' resume-target' : ''}" data-book-id="${esc(book.id)}" style="--bc:${book.color};--bcd:${book.colorDark};--bsoft:${book.colorSoft}">
         <div class="book-top">
           <div class="book-cover-wrap">
             <img src="images/${book.cover}" alt="${esc(book.title)}" loading="lazy">
             ${allDone ? '<span class="book-ribbon">★ 已通关</span>' : ''}
           </div>
           <div class="book-meta">
-            <span class="book-badge">${esc(book.badge)}</span>
+            <div class="book-badge-row">
+              <span class="book-badge">${esc(book.badge)}</span>
+              ${isResumeCard ? '<span class="resume-pill">📍 接着这里学</span>' : ''}
+            </div>
             <h2 class="book-title">${esc(book.title)}</h2>
             <div class="book-zh">${esc(book.titleZh)} · ${book.pages.length} 页精绘插画</div>
             <div class="book-focus">核心词：${esc(book.focus)}</div>
@@ -213,6 +301,8 @@ function renderHome() {
       <div class="hero-bar"><i style="width:${(done / total) * 100}%"></i></div>
     </section>
 
+    ${resumeBannerHtml}
+
     <div class="offline-bar" id="offlineBar"></div>
 
     ${stageTabsHtml}
@@ -223,8 +313,19 @@ function renderHome() {
     </div>
   `;
 
-  showScreen('home');
+  const shouldFocus = !!(focusResume && resume);
+  showScreen('home', { scrollTop: !shouldFocus });
   renderOfflineBar(getOfflineStatus());
+
+  if (shouldFocus) {
+    pendingAutoScrollBookId = resume.book.id;
+    userScrolledHome = false;
+    requestAnimationFrame(() => {
+      scrollToBookCard(resume.book.id, { smooth: false });
+    });
+  } else {
+    pendingAutoScrollBookId = '';
+  }
 }
 
 function renderOfflineBar(st) {
@@ -270,6 +371,14 @@ function renderOfflineBar(st) {
       : st.state === 'downloading'
         ? `正在下载离线缓存（${st.cached}/${st.total}）…`
         : `已缓存 ${st.cached}/${st.total} 个文件`;
+  }
+  if (pendingAutoScrollBookId && !userScrolledHome && $('#home').classList.contains('on')) {
+    const targetId = pendingAutoScrollBookId;
+    requestAnimationFrame(() => {
+      if (!userScrolledHome && $('#home').classList.contains('on')) {
+        scrollToBookCard(targetId, { smooth: false });
+      }
+    });
   }
 }
 
@@ -331,6 +440,9 @@ function buildStationSteps(book, stIdx) {
 function startStation(bookIdx, stIdx) {
   stopSpeech();
   const book = BOOKS[bookIdx];
+  state.lastBookId = book.id;
+  state.lastStIdx = stIdx;
+  saveState();
   const steps = buildStationSteps(book, stIdx);
   lesson = {
     bookIdx,
@@ -832,6 +944,8 @@ function finishStation() {
   state.xp += xpEarned;
 
   const bookId = lesson.book.id;
+  state.lastBookId = bookId;
+  state.lastStIdx = lesson.stIdx;
   if ((state.done[bookId] || 0) <= lesson.stIdx) {
     state.done[bookId] = lesson.stIdx + 1;
   }
@@ -857,8 +971,9 @@ function finishStation() {
   }, 450);
 
   const hasNextStation = lesson.stIdx + 1 < STATIONS.length;
-  const nextBookIdx = lesson.bookIdx;
-  const nextStIdx = lesson.stIdx + 1;
+  const nextBookIdx = hasNextStation ? lesson.bookIdx : lesson.bookIdx + 1;
+  const nextStIdx = hasNextStation ? lesson.stIdx + 1 : 0;
+  const hasNextBook = !hasNextStation && nextBookIdx < BOOKS.length;
 
   $('#fBody').innerHTML = `
     <div class="finish-hero">
@@ -883,11 +998,15 @@ function finishStation() {
   $('#fActions').innerHTML = `
     <button class="btn ghost" id="fHome">回到书架</button>
     ${hasNextStation ? `<button class="btn sun" id="fNextSt">下一关：${STATIONS[nextStIdx].icon} ${STATIONS[nextStIdx].name} →</button>` : ''}
+    ${hasNextBook ? `<button class="btn sun" id="fNextBook">下一本：📖 ${esc(BOOKS[nextBookIdx].titleZh)} →</button>` : ''}
   `;
 
-  $('#fHome').onclick = () => { stopSpeech(); lesson = null; renderHome(); };
+  $('#fHome').onclick = () => { stopSpeech(); lesson = null; renderHome({ focusResume: true }); };
   if (hasNextStation) {
     $('#fNextSt').onclick = () => startStation(nextBookIdx, nextStIdx);
+  }
+  if (hasNextBook) {
+    $('#fNextBook').onclick = () => startStation(nextBookIdx, 0);
   }
 
   showScreen('finish');
@@ -1012,6 +1131,25 @@ function openSettings() {
 
 // ================= Event Delegation =================
 $('#homeMain').addEventListener('click', e => {
+  const resumeGo = e.target.closest('[data-resume-go]');
+  if (resumeGo) {
+    playSfx('tap');
+    startStation(+resumeGo.dataset.resumeGo, +resumeGo.dataset.resumeSt);
+    return;
+  }
+  const resumeLoc = e.target.closest('[data-resume-loc]');
+  if (resumeLoc) {
+    playSfx('tap');
+    const bid = resumeLoc.dataset.resumeLoc;
+    const targetBook = BOOKS.find(b => b.id === bid);
+    if (targetBook && state.stage !== 'all' && state.stage !== targetBook.stage) {
+      state.stage = targetBook.stage;
+      saveState();
+      renderHome({ focusResume: false });
+    }
+    requestAnimationFrame(() => scrollToBookCard(bid, { smooth: true }));
+    return;
+  }
   if (e.target.closest('[data-off-start]')) {
     playSfx('tap');
     startOfflineDownload();
@@ -1027,7 +1165,7 @@ $('#homeMain').addEventListener('click', e => {
     state.stage = tab.dataset.stage;
     saveState();
     playSfx('tap');
-    renderHome();
+    renderHome({ focusResume: false });
     return;
   }
   const btn = e.target.closest('.station-btn');
@@ -1178,7 +1316,7 @@ $('#lQuit').addEventListener('click', () => {
     closeModal();
     stopSpeech();
     lesson = null;
-    renderHome();
+    renderHome({ focusResume: true });
   };
 });
 
@@ -1224,8 +1362,12 @@ document.addEventListener('keydown', e => {
   }
 });
 
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.addEventListener('wheel', () => { userScrolledHome = true; }, { passive: true });
+window.addEventListener('touchmove', () => { userScrolledHome = true; }, { passive: true });
+
 syncAudioSettings();
 initSunnyBuddy();
 onOfflineStatus(renderOfflineBar);
-renderHome();
+renderHome({ focusResume: true });
 initOfflineSupport({ autoStart: true });
