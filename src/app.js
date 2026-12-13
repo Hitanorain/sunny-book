@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261213d';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261213e';
 import {
   JP_LEVEL_INFO,
   JP_STAGES,
@@ -7,8 +7,8 @@ import {
   JP_KW_META,
   PRAISES_JP,
   WIN_LINES_JP,
-} from './books_jp.js?v=20261213d';
-import { KANA_ROWS, ALL_KANA, KANA_BY_ID } from './kana_jp.js?v=20261213d';
+} from './books_jp.js?v=20261213e';
+import { KANA_ROWS, ALL_KANA, KANA_BY_ID } from './kana_jp.js?v=20261213e';
 import {
   setAudioSettings,
   speakClip,
@@ -17,8 +17,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261213d';
-import { initSunnyBuddy } from './buddy.js?v=20261213d';
+} from './audio.js?v=20261213e';
+import { initSunnyBuddy } from './buddy.js?v=20261213e';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -26,7 +26,7 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261213d';
+} from './offline.js?v=20261213e';
 
 const COURSES = {
   en: {
@@ -270,18 +270,23 @@ function highlightKanaInWord(word, kanaChar) {
 
 function renderKanaSpotlightHtml(k) {
   const row = KANA_ROWS.find(r => r.id === k.rowId) || KANA_ROWS[0];
+  const kPrimary = !!state.set.showKatakana;
+  const bigChar = kPrimary ? k.k : k.h;
+  const smallChar = kPrimary ? k.h : k.k;
+  const smallLabel = kPrimary ? '平假名' : '片假名';
+  const rowLabel = kPrimary ? `${row.cols[0].k}行` : row.name;
   return `
     <div class="kana-spot-inner" style="--kc:${k.color};--kcd:${k.colorDark};--ksoft:${k.colorSoft}">
       <button class="kana-hero-char jp-text" data-kana-say="${k.id}" title="点我听发音">
-        <span class="kh-h">${esc(k.h)}</span>
+        <span class="kh-h">${esc(bigChar)}</span>
         <span class="kh-meta">
           <span class="kh-r">${esc(k.r)}</span>
-          <span class="kh-k" title="片假名">${esc(k.k)}</span>
+          <span class="kh-k" title="${smallLabel}">${esc(smallChar)}</span>
         </span>
       </button>
 
       <div class="kana-spot-info">
-        <div class="kana-spot-row-tag">${esc(row.name)} · ${esc(row.romaji)}</div>
+        <div class="kana-spot-row-tag">${esc(rowLabel)} · ${esc(row.romaji)}</div>
         <div class="kana-spot-word">
           <span class="ks-emoji">${k.emoji}</span>
           <div>
@@ -294,11 +299,11 @@ function renderKanaSpotlightHtml(k) {
           <button class="k-btn" data-kana-slow="${k.id}">🐢 慢速</button>
           <button class="k-btn" data-kana-word="${k.id}">💬 听例词</button>
           <button class="k-btn trace" data-kana-trace="${k.id}">✍️ 描一描</button>
-          <button class="k-btn" data-kana-play-row="${k.rowId}">▶ 读${esc(row.name)}</button>
+          <button class="k-btn" data-kana-play-row="${k.rowId}">▶ 读${esc(rowLabel)}</button>
         </div>
         <div class="kana-spot-games">
-          <button class="k-game-btn" data-kana-game="listen" data-row="${k.rowId}">🎧 ${esc(row.name)}听音闯关</button>
-          <button class="k-game-btn alt" data-kana-game="match" data-row="${k.rowId}">🧩 ${esc(row.name)}例词配对</button>
+          <button class="k-game-btn" data-kana-game="listen" data-row="${k.rowId}">🎧 ${esc(rowLabel)}听音闯关</button>
+          <button class="k-game-btn alt" data-kana-game="match" data-row="${k.rowId}">🧩 ${esc(rowLabel)}例词配对</button>
         </div>
       </div>
     </div>
@@ -309,25 +314,28 @@ function renderKanaSectionHtml() {
   const seenCount = Object.keys(state.kanaSeen || {}).filter(id => KANA_BY_ID[id]).length;
   const rowsCleared = Object.keys(state.kanaRowsDone || {}).length;
   const cur = KANA_BY_ID[activeKanaId] || ALL_KANA[0];
-  const showK = !!state.set.showKatakana;
+  const kPrimary = !!state.set.showKatakana;
   const showR = !!state.set.showRomaji;
 
   const rowsHtml = KANA_ROWS.map(row => {
     const done = !!state.kanaRowsDone?.[row.id];
+    const rowLabel = kPrimary ? `${row.cols[0].k}行` : row.name;
     return `
       <div class="kana-row" style="--kc:${row.color};--kcd:${row.colorDark};--ksoft:${row.colorSoft}">
-        <button class="kana-row-label${done ? ' done' : ''}" data-kana-play-row="${row.id}" title="点我连读${esc(row.name)}">
-          <span class="krl-name jp-text">${esc(row.name)}</span>
+        <button class="kana-row-label${done ? ' done' : ''}" data-kana-play-row="${row.id}" title="点我连读${esc(rowLabel)}">
+          <span class="krl-name jp-text">${esc(rowLabel)}</span>
           <span class="krl-sub">${done ? '★ 已通关' : '▶ 连读'}</span>
         </button>
         ${row.cols.map(c => {
           if (!c) return '<div class="kana-empty" aria-hidden="true"></div>';
           const isCur = c.id === cur.id;
           const isSeen = !!state.kanaSeen?.[c.id];
+          const bigC = kPrimary ? c.k : c.h;
+          const smallC = kPrimary ? c.h : c.k;
           return `
             <button class="kana-tile${isCur ? ' active' : ''}${isSeen ? ' seen' : ''}" data-kana-id="${c.id}">
-              ${showK ? `<span class="kt-k jp-text">${esc(c.k)}</span>` : ''}
-              <span class="kt-h jp-text">${esc(c.h)}</span>
+              <span class="kt-k jp-text">${esc(smallC)}</span>
+              <span class="kt-h jp-text">${esc(bigC)}</span>
               ${showR ? `<span class="kt-r">${esc(c.r)}</span>` : ''}
             </button>
           `;
@@ -340,14 +348,14 @@ function renderKanaSectionHtml() {
     <section class="kana-studio" id="kanaStudio">
       <div class="stage-divider">
         <div class="stage-divider-top">
-          <span class="stage-divider-name">🔤 五十音乐园 · ひらがな 46 音</span>
+          <span class="stage-divider-name">🔤 五十音乐园 · ${kPrimary ? 'カタカナ（片假名大 / 平假名小）' : 'ひらがな（平假名大 / 片假名小）'}</span>
           <span class="stage-divider-badge" id="kanaProgBadge">已点读 ${seenCount}/46 · 通关 ${rowsCleared}/10 行</span>
         </div>
         <div class="stage-divider-desc">点任意假名听东京母语发音，点「描一描」手写临摹，或按行闯关挑战听音找假名！</div>
       </div>
 
       <div class="kana-toolbar">
-        <button class="mini-toggle${showK ? ' on' : ''}" data-toggle-katakana>${showK ? '片假名：显示' : '片假名：隐藏'}</button>
+        <button class="mini-toggle${kPrimary ? ' on' : ''}" data-toggle-katakana>${kPrimary ? '🔤 片假名大 · 平假名小' : '🔤 平假名大 · 片假名小'}</button>
         <button class="mini-toggle" data-kana-game="listen" data-row="all">🌟 全表随机 10 音听音挑战</button>
         <button class="mini-toggle" data-kana-game="match" data-row="all">🎯 全表例词配对挑战</button>
       </div>
@@ -421,13 +429,16 @@ function playKanaRow(rowId) {
 function openKanaTracer(kanaId) {
   const k = KANA_BY_ID[kanaId] || ALL_KANA[0];
   activeKanaId = k.id;
+  const kPrimary = !!state.set.showKatakana;
+  const bigChar = kPrimary ? k.k : k.h;
+  const smallChar = kPrimary ? k.h : k.k;
   const idx = ALL_KANA.findIndex(x => x.id === k.id);
   const prevId = ALL_KANA[(idx - 1 + ALL_KANA.length) % ALL_KANA.length].id;
   const nextId = ALL_KANA[(idx + 1) % ALL_KANA.length].id;
 
   openModal(`
     <div class="trace-head">
-      <h3 class="jp-text">✍️ 描一描：${esc(k.h)} <small>(${esc(k.r)} · ${esc(k.k)})</small></h3>
+      <h3 class="jp-text">✍️ 描一描：${esc(bigChar)} <small>(${esc(k.r)} · ${esc(smallChar)})</small></h3>
       <button class="k-btn primary" id="traceSay">🔊 听发音</button>
     </div>
     <p class="trace-sub">${k.emoji} <b class="jp-text">${esc(k.word)}</b>（${esc(k.wr)} · ${esc(k.zh)}）— 用手指或鼠标顺着浅色字形写一写吧！</p>
@@ -483,7 +494,7 @@ function openKanaTracer(kanaId) {
     ctx.font = '900 198px "Hiragino Maru Gothic ProN", "Yu Gothic", "Meiryo", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(k.h, SIZE / 2, SIZE / 2 + 12);
+    ctx.fillText(bigChar, SIZE / 2, SIZE / 2 + 12);
     ctx.restore();
   }
   drawGuide();
@@ -542,7 +553,7 @@ function openKanaTracer(kanaId) {
     state.xp += 5;
     saveState();
     $('#hXp span').textContent = state.xp;
-    showToast(`太棒啦！学会写「${k.h}」了，获得 ⭐ +5`);
+    showToast(`太棒啦！学会写「${bigChar}」了，获得 ⭐ +5`);
   };
 }
 
@@ -1167,13 +1178,13 @@ function renderStep(turnDir = 0) {
     `;
   } else if (step.type === 'kana_listen') {
     stage.classList.add('layout-4up');
-    const k = step.kana;
+    const kPrimary = !!state.set.showKatakana;
     html = `
       <div class="pane-ctrl">
         <div class="mode-row">
           <span class="mode-badge">🎧 五十音听音找假名 · ${esc(lesson.book.title)}</span>
         </div>
-        <h2 class="prompt-title">仔细听发音，找出对应的平假名</h2>
+        <h2 class="prompt-title">仔细听发音，找出对应的${kPrimary ? '片假名' : '平假名'}</h2>
         <div class="say-bar">
           ${sayControls({ isJp: true })}
           <button class="spk-btn zh-btn" data-kana-hint>💡 听例词提示</button>
@@ -1184,8 +1195,8 @@ function renderStep(turnDir = 0) {
           ${step.opts.map((o, idx) => `
             <button class="kana-opt-card jp-text" data-opt="${idx}" style="--kc:${o.color};--kcd:${o.colorDark};--ksoft:${o.colorSoft}">
               <span class="opt-num">${idx + 1}</span>
-              <span class="koc-char">${esc(o.h)}</span>
-              ${state.set.showKatakana ? `<span class="koc-k">${esc(o.k)}</span>` : ''}
+              <span class="koc-char">${esc(kPrimary ? o.k : o.h)}</span>
+              <span class="koc-k">${esc(kPrimary ? o.h : o.k)}</span>
             </button>
           `).join('')}
         </div>
@@ -1194,13 +1205,14 @@ function renderStep(turnDir = 0) {
   } else if (step.type === 'kana_match') {
     stage.classList.add('layout-4up');
     const k = step.kana;
+    const kPrimary = !!state.set.showKatakana;
     const maskedWord = k.word.replace(k.h, '___');
     html = `
       <div class="pane-ctrl">
         <div class="mode-row">
           <span class="mode-badge">🧩 五十音例词配对 · ${esc(lesson.book.title)}</span>
         </div>
-        <h2 class="prompt-title">听一听例词，空白处是哪个平假名？</h2>
+        <h2 class="prompt-title">听一听例词，空白处是哪个${kPrimary ? '片假名' : '平假名'}？</h2>
         <div class="say-bar">
           ${sayControls({ isJp: true })}
           <div class="sent-bubble kana-match-bubble" data-say>
@@ -1217,8 +1229,8 @@ function renderStep(turnDir = 0) {
           ${step.opts.map((o, idx) => `
             <button class="kana-opt-card jp-text" data-opt="${idx}" style="--kc:${o.color};--kcd:${o.colorDark};--ksoft:${o.colorSoft}">
               <span class="opt-num">${idx + 1}</span>
-              <span class="koc-char">${esc(o.h)}</span>
-              ${showRomaji ? `<span class="koc-r">${esc(o.r)}</span>` : ''}
+              <span class="koc-char">${esc(kPrimary ? o.k : o.h)}</span>
+              <span class="koc-r">${esc(kPrimary ? o.h : o.k)}${showRomaji ? ` · ${esc(o.r)}` : ''}</span>
             </button>
           `).join('')}
         </div>
@@ -1575,7 +1587,7 @@ function finishStation() {
 
     $('#fBody').innerHTML = `
       <div class="finish-hero kana-finish-hero">
-        <span class="jp-text">${lesson.row ? esc(lesson.row.cols[0].h) : 'あ'}</span>
+        <span class="jp-text">${lesson.row ? esc(state.set.showKatakana ? lesson.row.cols[0].k : lesson.row.cols[0].h) : (state.set.showKatakana ? 'ア' : 'あ')}</span>
       </div>
       <h1>${lesson.bad === 0 ? '全部答对！太棒了！' : `${esc(lesson.book.title)} 完成啦！`}</h1>
       <div class="finish-sub">🌸 五十音乐园 · ${esc(lesson.book.title)}</div>
