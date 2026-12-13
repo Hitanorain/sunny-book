@@ -3,10 +3,10 @@
 // - MEDIA_CACHE permanently stores images/*.webp and audio/*.mp3 so UI/layout tweaks NEVER
 //   re-download media, and adding new Level A units only downloads the newly added files!
 
-import { BOOKS } from './books.js?v=20261213c';
-import { JP_BOOKS } from './books_jp.js?v=20261213c';
+import { BOOKS } from './books.js?v=20261213d';
+import { JP_BOOKS } from './books_jp.js?v=20261213d';
 
-export const APP_VERSION = '20261213c';
+export const APP_VERSION = '20261213d';
 export const APP_CACHE = `sunny-book-app-v${APP_VERSION}`;
 export const MEDIA_CACHE = 'sunny-book-media-v1';
 

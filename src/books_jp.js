@@ -11,9 +11,8 @@ export const JP_LEVEL_INFO = {
 };
 
 export const JP_STAGES = [
-  { id: 'all',  name: '✨ 全部内容',   badge: '五十音 + 5 课' },
-  { id: 'kana', name: '🔤 五十音乐园', badge: '46 音' },
   { id: 'jp1',  name: '📖 情景绘本',   badge: '5 课', desc: '礼貌问候、数字 1–6、可爱动物、彩虹颜色与美味日料，轻松开口说日语' },
+  { id: 'kana', name: '🔤 五十音乐园', badge: '46 音' },
 ];
 
 export const JP_STATIONS = [

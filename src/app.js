@@ -1,4 +1,4 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261213c';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261213d';
 import {
   JP_LEVEL_INFO,
   JP_STAGES,
@@ -7,8 +7,8 @@ import {
   JP_KW_META,
   PRAISES_JP,
   WIN_LINES_JP,
-} from './books_jp.js?v=20261213c';
-import { KANA_ROWS, ALL_KANA, KANA_BY_ID } from './kana_jp.js?v=20261213c';
+} from './books_jp.js?v=20261213d';
+import { KANA_ROWS, ALL_KANA, KANA_BY_ID } from './kana_jp.js?v=20261213d';
 import {
   setAudioSettings,
   speakClip,
@@ -17,8 +17,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261213c';
-import { initSunnyBuddy } from './buddy.js?v=20261213c';
+} from './audio.js?v=20261213d';
+import { initSunnyBuddy } from './buddy.js?v=20261213d';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -26,7 +26,7 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261213c';
+} from './offline.js?v=20261213d';
 
 const COURSES = {
   en: {
@@ -71,7 +71,7 @@ const DEFAULT_STATE = {
   streak: 0,
   lastDay: '',
   stage: 'all',
-  stageByCourse: { en: 'all', jp: 'all' },
+  stageByCourse: { en: 'all', jp: 'jp1' },
   lastBookId: '',
   lastStIdx: 0,
   lastByCourse: { en: { bookId: '', stIdx: 0 }, jp: { bookId: '', stIdx: 0 } },
@@ -129,9 +129,12 @@ function loadState() {
     };
     const stageByCourse = {
       en: raw.stage || 'all',
-      jp: 'all',
+      jp: 'jp1',
       ...(raw.stageByCourse || {}),
     };
+    if (!JP_STAGES.some(s => s.id === stageByCourse.jp)) {
+      stageByCourse.jp = 'jp1';
+    }
     return {
       ...DEFAULT_STATE,
       ...raw,
@@ -650,8 +653,15 @@ function renderHome({ focusResume = false } = {}) {
     </nav>
   `;
 
-  const activeStage = state.stageByCourse?.[course.id] || 'all';
-  const stageTabsHtml = course.stages.length > 2 ? `
+  const defaultStage = course.stages[0]?.id || 'all';
+  let activeStage = state.stageByCourse?.[course.id] || defaultStage;
+  if (!course.stages.some(s => s.id === activeStage)) {
+    activeStage = defaultStage;
+    if (!state.stageByCourse) state.stageByCourse = { en: 'all', jp: 'jp1' };
+    state.stageByCourse[course.id] = activeStage;
+    saveState();
+  }
+  const stageTabsHtml = course.stages.length >= 2 ? `
     <nav class="stage-tabs" aria-label="阶段筛选">
       ${course.stages.map(st => `
         <button class="stage-tab${activeStage === st.id ? ' on' : ''}" data-stage="${st.id}">
@@ -737,8 +747,8 @@ function renderHome({ focusResume = false } = {}) {
     `;
   }).join('');
 
-  const showKanaSection = isJp && (activeStage === 'all' || activeStage === 'kana');
-  const showBooksSection = !isJp || activeStage === 'all' || activeStage === 'jp1';
+  const showKanaSection = isJp && activeStage === 'kana';
+  const showBooksSection = !isJp || activeStage !== 'kana';
 
   const demoNoteHtml = isJp
     ? `🌸 <b>阳光日语启蒙馆</b>：内置 46 个基础平假名五十音乐园（点读、手写描红、分行列听音/配对闯关）+ 5 课零基础情景绘本，东京母语原声 + 中文伴读，轻松开口说日语！`
@@ -1583,7 +1593,14 @@ function finishStation() {
       <button class="btn" id="fKanaAgain">再玩一次 🔁</button>
       ${nextRow ? `<button class="btn sun" id="fNextRow">下一行：${esc(nextRow.name)} →</button>` : ''}
     `;
-    $('#fHome').onclick = () => { stopSpeech(); lesson = null; renderHome({ focusResume: false }); };
+    $('#fHome').onclick = () => {
+      stopSpeech();
+      lesson = null;
+      if (!state.stageByCourse) state.stageByCourse = { en: 'all', jp: 'jp1' };
+      state.stageByCourse.jp = 'kana';
+      saveState();
+      renderHome({ focusResume: false });
+    };
     $('#fKanaAgain').onclick = () => startKanaGame(replayMode, replayRowId);
     if (nextRow) {
       $('#fNextRow').onclick = () => startKanaGame(replayMode, nextRow.id);
