@@ -2,7 +2,7 @@
 // - APP_CACHE: versioned tiny code shell (HTML/CSS/JS, ~80 KB) — updates whenever UI/code changes.
 // - MEDIA_CACHE: permanent incremental cache for images/*.webp and audio/*.mp3 — NEVER wiped on UI/layout updates!
 //   When new units are added, only the new media files are downloaded; existing media stays cached locally.
-const APP_CACHE = 'sunny-book-app-v20261212a';
+const APP_CACHE = 'sunny-book-app-v20261213c';
 const MEDIA_CACHE = 'sunny-book-media-v1';
 
 self.addEventListener('install', event => {
@@ -52,11 +52,11 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Network-first with APP_CACHE fallback for HTML / CSS / JS / manifest
+  // Network-first (bypassing stale HTTP disk cache) with APP_CACHE fallback for HTML / CSS / JS / manifest
   event.respondWith(
     caches.open(APP_CACHE).then(async cache => {
       try {
-        const resp = await fetch(req);
+        const resp = await fetch(req, { cache: 'no-cache' });
         if (resp && resp.ok) {
           cache.put(req, resp.clone()).catch(() => {});
         }

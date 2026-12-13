@@ -29,6 +29,7 @@ function isLegacySlowClip(key) {
 const synth = window.speechSynthesis || null;
 let enVoice = null;
 let zhVoice = null;
+let jaVoice = null;
 
 function loadSynthVoices() {
   if (!synth) return;
@@ -41,6 +42,13 @@ function loadSynthVoices() {
   }
   if (!enVoice) enVoice = list.find(v => /^en[-_]US/i.test(v.lang)) || list.find(v => /^en/i.test(v.lang)) || null;
   zhVoice = list.find(v => /^zh[-_]CN/i.test(v.lang)) || list.find(v => /^zh/i.test(v.lang)) || null;
+  const jaPref = ['Kyoko', 'O-Ren', 'Google 日本語', 'Nanami', 'Haruka'];
+  jaVoice = null;
+  for (const p of jaPref) {
+    jaVoice = list.find(v => /^ja/i.test(v.lang) && v.name.includes(p));
+    if (jaVoice) break;
+  }
+  if (!jaVoice) jaVoice = list.find(v => /^ja[-_]JP/i.test(v.lang)) || list.find(v => /^ja/i.test(v.lang)) || null;
 }
 if (synth) {
   loadSynthVoices();
@@ -85,9 +93,11 @@ function playFallbackSpeech(item) {
   try {
     const u = new SpeechSynthesisUtterance(item.fallbackText);
     const isZh = item.lang === 'zh';
-    u.lang = isZh ? 'zh-CN' : 'en-US';
+    const isJp = item.lang === 'jp' || item.lang === 'ja';
+    u.lang = isZh ? 'zh-CN' : isJp ? 'ja-JP' : 'en-US';
     if (isZh && zhVoice) u.voice = zhVoice;
-    if (!isZh && enVoice) u.voice = enVoice;
+    else if (isJp && jaVoice) u.voice = jaVoice;
+    else if (!isZh && !isJp && enVoice) u.voice = enVoice;
     u.rate = item.slow ? Math.max(0.5, speechRate * 0.7) : speechRate;
     u.pitch = 1.05;
     u.onstart = () => {

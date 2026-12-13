@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-title" content="SunnyBook">
   <meta name="theme-color" content="#fffaf0">
   <link rel="manifest" href="manifest.json">
-  <title>SunnyBook · 阳光绘本英语 (Level A)</title>
-  <link rel="stylesheet" href="style.css?v=20261212a">
+  <title>SunnyBook · 阳光绘本馆（英语 & 日语启蒙）</title>
+  <link rel="stylesheet" href="style.css?v=20261213c">
 </head>
 <body>
 
@@ -24,11 +24,15 @@
           </svg>
         </a>
         <div class="brand">
-          <div class="brand-badge" aria-hidden="true">☀️</div>
+          <div class="brand-badge" id="brandBadge" aria-hidden="true">☀️</div>
           <div class="brand-text">
             <b>SunnyBook</b>
-            <small>阳光绘本英语 · RAZ Level A</small>
+            <small id="brandSub">阳光绘本英语 · RAZ Level A</small>
           </div>
+        </div>
+        <div class="top-lang-switch" id="topLangSwitch" role="tablist" aria-label="快速切换学科">
+          <button class="tls-btn on" data-course="en" role="tab" aria-selected="true">☀️ 英语</button>
+          <button class="tls-btn jp" data-course="jp" role="tab" aria-selected="false">🌸 日语</button>
         </div>
         <div class="stat-chip fire" id="hStreak" title="连续打卡天数">🔥 <span>0</span></div>
         <div class="stat-chip xp" id="hXp" title="星星积分">⭐ <span>0</span></div>
@@ -87,7 +91,7 @@
   <div class="modal" id="modal"></div>
   <div class="toast" id="toast"></div>
 
-  <script src="audio/manifest.js?v=20261212a"></script>
-  <script type="module" src="src/app.js?v=20261212a"></script>
+  <script src="audio/manifest.js?v=20261213c"></script>
+  <script type="module" src="src/app.js?v=20261213c"></script>
 </body>
 </html>

@@ -3,9 +3,10 @@
 // - MEDIA_CACHE permanently stores images/*.webp and audio/*.mp3 so UI/layout tweaks NEVER
 //   re-download media, and adding new Level A units only downloads the newly added files!
 
-import { BOOKS } from './books.js?v=20261212a';
+import { BOOKS } from './books.js?v=20261213c';
+import { JP_BOOKS } from './books_jp.js?v=20261213c';
 
-export const APP_VERSION = '20261212a';
+export const APP_VERSION = '20261213c';
 export const APP_CACHE = `sunny-book-app-v${APP_VERSION}`;
 export const MEDIA_CACHE = 'sunny-book-media-v1';
 
@@ -51,6 +52,8 @@ export function collectAssets() {
     `audio/manifest.js?v=${APP_VERSION}`,
     `src/app.js?v=${APP_VERSION}`,
     `src/books.js?v=${APP_VERSION}`,
+    `src/books_jp.js?v=${APP_VERSION}`,
+    `src/kana_jp.js?v=${APP_VERSION}`,
     `src/audio.js?v=${APP_VERSION}`,
     `src/buddy.js?v=${APP_VERSION}`,
     `src/offline.js?v=${APP_VERSION}`,
@@ -58,7 +61,7 @@ export function collectAssets() {
   ];
 
   const imgs = new Set();
-  for (const b of BOOKS) {
+  for (const b of [...BOOKS, ...JP_BOOKS]) {
     if (b.cover) imgs.add(b.cover);
     for (const p of b.pages) {
       if (p.img) imgs.add(p.img);

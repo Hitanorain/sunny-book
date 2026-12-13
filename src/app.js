@@ -1,4 +1,14 @@
-import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261212a';
+import { LEVEL_INFO, STAGES, STATIONS, BOOKS, PRAISES_EN, WIN_LINES } from './books.js?v=20261213c';
+import {
+  JP_LEVEL_INFO,
+  JP_STAGES,
+  JP_STATIONS,
+  JP_BOOKS,
+  JP_KW_META,
+  PRAISES_JP,
+  WIN_LINES_JP,
+} from './books_jp.js?v=20261213c';
+import { KANA_ROWS, ALL_KANA, KANA_BY_ID } from './kana_jp.js?v=20261213c';
 import {
   setAudioSettings,
   speakClip,
@@ -7,8 +17,8 @@ import {
   prefetchClip,
   playSfx,
   updateBgm,
-} from './audio.js?v=20261212a';
-import { initSunnyBuddy } from './buddy.js?v=20261212a';
+} from './audio.js?v=20261213c';
+import { initSunnyBuddy } from './buddy.js?v=20261213c';
 import {
   initOfflineSupport,
   onOfflineStatus,
@@ -16,19 +26,59 @@ import {
   startOfflineDownload,
   pauseOfflineDownload,
   clearOfflineCache,
-} from './offline.js?v=20261212a';
+} from './offline.js?v=20261213c';
+
+const COURSES = {
+  en: {
+    id: 'en',
+    lang: 'en',
+    name: '阳光英语',
+    shortSub: 'RAZ Level A',
+    icon: '☀️',
+    brandSub: '阳光绘本英语 · RAZ Level A',
+    heroPill: '✨ RAZ Level A 精绘体系 · 双语原声',
+    levelInfo: LEVEL_INFO,
+    stages: STAGES,
+    stations: STATIONS,
+    books: BOOKS,
+    praises: PRAISES_EN,
+    winLines: WIN_LINES,
+  },
+  jp: {
+    id: 'jp',
+    lang: 'jp',
+    name: '阳光日语',
+    shortSub: '零基础试学',
+    icon: '🌸',
+    brandSub: '阳光绘本日语 · 零基础启蒙',
+    heroPill: JP_LEVEL_INFO.pill,
+    levelInfo: JP_LEVEL_INFO,
+    stages: JP_STAGES,
+    stations: JP_STATIONS,
+    books: JP_BOOKS,
+    praises: PRAISES_JP,
+    winLines: WIN_LINES_JP,
+  },
+};
 
 const STORAGE_KEY = 'sunny-book-v1';
 const DEFAULT_STATE = {
+  course: 'en',
   done: {}, // { [bookId]: number_of_completed_stations }
+  kanaSeen: {}, // { [kanaId]: 1 }
+  kanaRowsDone: {}, // { [rowId]: 1 }
   xp: 0,
   streak: 0,
   lastDay: '',
   stage: 'all',
+  stageByCourse: { en: 'all', jp: 'all' },
   lastBookId: '',
   lastStIdx: 0,
+  lastByCourse: { en: { bookId: '', stIdx: 0 }, jp: { bookId: '', stIdx: 0 } },
   set: {
     showZh: true,
+    showRomaji: true,
+    showKatakana: false,
     hideListenText: false,
     rate: 1.0,
     sfx: true,
@@ -39,6 +89,7 @@ const DEFAULT_STATE = {
 
 let state = loadState();
 let lesson = null;
+let activeKanaId = 'a';
 let lastPraiseIdx = -1;
 let lastWinIdx = -1;
 let toastTimer = 0;
@@ -56,17 +107,40 @@ const shuffle = arr => {
   return a;
 };
 const todayStr = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const kwKey = kw => 'kw_' + kw.toLowerCase().replace(/\s+/g, '_');
+const getCourse = (id = state.course) => COURSES[id] || COURSES.en;
+const isJpBook = book => !!(book && book.lang === 'jp');
+const primaryClipKey = (book, id) => (isJpBook(book) ? id : `en_${id}`);
+const zhClipKey = id => `zh_${id}`;
+const kwKey = (kw, book) => {
+  if (isJpBook(book)) return JP_KW_META[kw]?.key || '';
+  return 'kw_' + kw.toLowerCase().replace(/\s+/g, '_');
+};
+const kwRomaji = (kw, book) => (isJpBook(book) ? (JP_KW_META[kw]?.romaji || '') : '');
+const bookLang = book => (isJpBook(book) ? 'jp' : 'en');
 
 const SPK_ICON = `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>`;
 
 function loadState() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    const lastByCourse = {
+      en: { bookId: raw.lastBookId || '', stIdx: raw.lastStIdx || 0, ...(raw.lastByCourse?.en || {}) },
+      jp: { bookId: '', stIdx: 0, ...(raw.lastByCourse?.jp || {}) },
+    };
+    const stageByCourse = {
+      en: raw.stage || 'all',
+      jp: 'all',
+      ...(raw.stageByCourse || {}),
+    };
     return {
       ...DEFAULT_STATE,
       ...raw,
+      course: raw.course === 'jp' ? 'jp' : 'en',
       done: { ...(raw.done || {}) },
+      kanaSeen: { ...(raw.kanaSeen || {}) },
+      kanaRowsDone: { ...(raw.kanaRowsDone || {}) },
+      lastByCourse,
+      stageByCourse,
       set: { ...DEFAULT_STATE.set, ...(raw.set || {}) },
     };
   } catch (_) {
@@ -92,30 +166,33 @@ function showScreen(id, { scrollTop = true } = {}) {
   updateBgm(id === 'home');
 }
 
-function getResumeTarget() {
-  const hasAnyDone = Object.values(state.done || {}).some(v => v > 0);
-  if (!state.lastBookId && !hasAnyDone) return null;
+function getResumeTarget(course = getCourse()) {
+  const books = course.books;
+  const stations = course.stations;
+  const hasAnyDone = books.some(b => (state.done?.[b.id] || 0) > 0);
+  const lastRec = state.lastByCourse?.[course.id] || { bookId: '', stIdx: 0 };
+  if (!lastRec.bookId && !hasAnyDone) return null;
 
   const findNextUnfinished = startIdx => {
-    for (let offset = 0; offset < BOOKS.length; offset++) {
-      const bi = (startIdx + offset) % BOOKS.length;
-      const c = Math.min(state.done[BOOKS[bi].id] || 0, STATIONS.length);
-      if (c < STATIONS.length) {
-        return { bookIdx: bi, book: BOOKS[bi], stIdx: c, allCleared: false };
+    for (let offset = 0; offset < books.length; offset++) {
+      const bi = (startIdx + offset) % books.length;
+      const c = Math.min(state.done[books[bi].id] || 0, stations.length);
+      if (c < stations.length) {
+        return { bookIdx: bi, book: books[bi], stIdx: c, allCleared: false };
       }
     }
     return null;
   };
 
-  if (state.lastBookId) {
-    const lastIdx = BOOKS.findIndex(b => b.id === state.lastBookId);
+  if (lastRec.bookId) {
+    const lastIdx = books.findIndex(b => b.id === lastRec.bookId);
     if (lastIdx >= 0) {
-      const lastBook = BOOKS[lastIdx];
-      const c = Math.min(state.done[lastBook.id] || 0, STATIONS.length);
-      if (c < STATIONS.length) {
+      const lastBook = books[lastIdx];
+      const c = Math.min(state.done[lastBook.id] || 0, stations.length);
+      if (c < stations.length) {
         return { bookIdx: lastIdx, book: lastBook, stIdx: c, allCleared: false };
       }
-      const next = findNextUnfinished((lastIdx + 1) % BOOKS.length);
+      const next = findNextUnfinished((lastIdx + 1) % books.length);
       if (next) return next;
       return { bookIdx: lastIdx, book: lastBook, stIdx: 0, allCleared: true };
     }
@@ -123,19 +200,19 @@ function getResumeTarget() {
 
   let inProgressIdx = -1;
   let lastCompletedIdx = -1;
-  for (let i = 0; i < BOOKS.length; i++) {
-    const c = Math.min(state.done[BOOKS[i].id] || 0, STATIONS.length);
-    if (c > 0 && c < STATIONS.length && inProgressIdx === -1) inProgressIdx = i;
-    if (c >= STATIONS.length) lastCompletedIdx = i;
+  for (let i = 0; i < books.length; i++) {
+    const c = Math.min(state.done[books[i].id] || 0, stations.length);
+    if (c > 0 && c < stations.length && inProgressIdx === -1) inProgressIdx = i;
+    if (c >= stations.length) lastCompletedIdx = i;
   }
   if (inProgressIdx >= 0) {
-    const b = BOOKS[inProgressIdx];
+    const b = books[inProgressIdx];
     return { bookIdx: inProgressIdx, book: b, stIdx: state.done[b.id] || 0, allCleared: false };
   }
   if (lastCompletedIdx >= 0) {
-    const next = findNextUnfinished((lastCompletedIdx + 1) % BOOKS.length);
+    const next = findNextUnfinished((lastCompletedIdx + 1) % books.length);
     if (next) return next;
-    const b = BOOKS[lastCompletedIdx];
+    const b = books[lastCompletedIdx];
     return { bookIdx: lastCompletedIdx, book: b, stIdx: 0, allCleared: true };
   }
   return null;
@@ -159,35 +236,387 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('on'), 1900);
 }
 
-function highlightKw(text, kw, clickable = false) {
+function highlightKw(text, kw, clickable = false, isJp = false) {
   const safe = esc(text);
   if (!kw) return safe;
   const escapedKw = esc(kw).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const cls = clickable ? 'kw-pill' : 'kw-pill';
+  const cls = 'kw-pill';
   const attr = clickable ? ` data-kw="${esc(kw)}" title="点我听单词"` : '';
-  return safe.replace(new RegExp(`\\b(${escapedKw})\\b`, 'i'), `<span class="${cls}"${attr}>$1</span>`);
+  const hasNonAscii = isJp || /[^\x00-\x7F]/.test(kw);
+  const re = hasNonAscii ? new RegExp(`(${escapedKw})`) : new RegExp(`\\b(${escapedKw})\\b`, 'i');
+  return safe.replace(re, `<span class="${cls}"${attr}>$1</span>`);
 }
 
-function sayControls({ showZhBtn = false } = {}) {
+function sayControls({ showZhBtn = false, isJp = false } = {}) {
+  const label = isJp ? '朗读日语' : '朗读英文';
   return `
-    <button class="spk-btn main" data-say aria-label="朗读英文" title="再听一遍">${SPK_ICON}</button>
+    <button class="spk-btn main" data-say aria-label="${label}" title="再听一遍">${SPK_ICON}</button>
     <button class="spk-btn slow" data-slow aria-label="慢速朗读" title="慢速听">🐢</button>
     ${showZhBtn ? `<button class="spk-btn zh-btn" data-say-zh aria-label="听中文" title="听绘本姐姐读中文">🔊 中文</button>` : ''}
   `;
 }
 
+// ================= Gojuon (五十音乐园) Renderer & Interactive Tools =================
+function highlightKanaInWord(word, kanaChar) {
+  const safe = esc(word);
+  const target = esc(kanaChar);
+  const idx = safe.indexOf(target);
+  if (idx < 0) return safe;
+  return `${safe.slice(0, idx)}<span class="kw-pill">${target}</span>${safe.slice(idx + target.length)}`;
+}
+
+function renderKanaSpotlightHtml(k) {
+  const row = KANA_ROWS.find(r => r.id === k.rowId) || KANA_ROWS[0];
+  return `
+    <div class="kana-spot-inner" style="--kc:${k.color};--kcd:${k.colorDark};--ksoft:${k.colorSoft}">
+      <button class="kana-hero-char jp-text" data-kana-say="${k.id}" title="点我听发音">
+        <span class="kh-h">${esc(k.h)}</span>
+        <span class="kh-meta">
+          <span class="kh-r">${esc(k.r)}</span>
+          <span class="kh-k" title="片假名">${esc(k.k)}</span>
+        </span>
+      </button>
+
+      <div class="kana-spot-info">
+        <div class="kana-spot-row-tag">${esc(row.name)} · ${esc(row.romaji)}</div>
+        <div class="kana-spot-word">
+          <span class="ks-emoji">${k.emoji}</span>
+          <div>
+            <div class="ks-jp jp-text">${highlightKanaInWord(k.word, k.h)}</div>
+            <div class="ks-sub"><span>${esc(k.wr)}</span> · ${esc(k.zh)}</div>
+          </div>
+        </div>
+        <div class="kana-spot-btns">
+          <button class="k-btn primary" data-kana-say="${k.id}">🔊 听发音</button>
+          <button class="k-btn" data-kana-slow="${k.id}">🐢 慢速</button>
+          <button class="k-btn" data-kana-word="${k.id}">💬 听例词</button>
+          <button class="k-btn trace" data-kana-trace="${k.id}">✍️ 描一描</button>
+          <button class="k-btn" data-kana-play-row="${k.rowId}">▶ 读${esc(row.name)}</button>
+        </div>
+        <div class="kana-spot-games">
+          <button class="k-game-btn" data-kana-game="listen" data-row="${k.rowId}">🎧 ${esc(row.name)}听音闯关</button>
+          <button class="k-game-btn alt" data-kana-game="match" data-row="${k.rowId}">🧩 ${esc(row.name)}例词配对</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderKanaSectionHtml() {
+  const seenCount = Object.keys(state.kanaSeen || {}).filter(id => KANA_BY_ID[id]).length;
+  const rowsCleared = Object.keys(state.kanaRowsDone || {}).length;
+  const cur = KANA_BY_ID[activeKanaId] || ALL_KANA[0];
+  const showK = !!state.set.showKatakana;
+  const showR = !!state.set.showRomaji;
+
+  const rowsHtml = KANA_ROWS.map(row => {
+    const done = !!state.kanaRowsDone?.[row.id];
+    return `
+      <div class="kana-row" style="--kc:${row.color};--kcd:${row.colorDark};--ksoft:${row.colorSoft}">
+        <button class="kana-row-label${done ? ' done' : ''}" data-kana-play-row="${row.id}" title="点我连读${esc(row.name)}">
+          <span class="krl-name jp-text">${esc(row.name)}</span>
+          <span class="krl-sub">${done ? '★ 已通关' : '▶ 连读'}</span>
+        </button>
+        ${row.cols.map(c => {
+          if (!c) return '<div class="kana-empty" aria-hidden="true"></div>';
+          const isCur = c.id === cur.id;
+          const isSeen = !!state.kanaSeen?.[c.id];
+          return `
+            <button class="kana-tile${isCur ? ' active' : ''}${isSeen ? ' seen' : ''}" data-kana-id="${c.id}">
+              ${showK ? `<span class="kt-k jp-text">${esc(c.k)}</span>` : ''}
+              <span class="kt-h jp-text">${esc(c.h)}</span>
+              ${showR ? `<span class="kt-r">${esc(c.r)}</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <section class="kana-studio" id="kanaStudio">
+      <div class="stage-divider">
+        <div class="stage-divider-top">
+          <span class="stage-divider-name">🔤 五十音乐园 · ひらがな 46 音</span>
+          <span class="stage-divider-badge" id="kanaProgBadge">已点读 ${seenCount}/46 · 通关 ${rowsCleared}/10 行</span>
+        </div>
+        <div class="stage-divider-desc">点任意假名听东京母语发音，点「描一描」手写临摹，或按行闯关挑战听音找假名！</div>
+      </div>
+
+      <div class="kana-toolbar">
+        <button class="mini-toggle${showK ? ' on' : ''}" data-toggle-katakana>${showK ? '片假名：显示' : '片假名：隐藏'}</button>
+        <button class="mini-toggle" data-kana-game="listen" data-row="all">🌟 全表随机 10 音听音挑战</button>
+        <button class="mini-toggle" data-kana-game="match" data-row="all">🎯 全表例词配对挑战</button>
+      </div>
+
+      <div class="kana-spotlight" id="kanaSpotlight">
+        ${renderKanaSpotlightHtml(cur)}
+      </div>
+
+      <div class="kana-chart">
+        <div class="kana-col-heads">
+          <span>行</span><span>a</span><span>i</span><span>u</span><span>e</span><span>o</span>
+        </div>
+        ${rowsHtml}
+      </div>
+    </section>
+  `;
+}
+
+function selectKanaTile(id, { speak = true } = {}) {
+  const k = KANA_BY_ID[id];
+  if (!k) return;
+  activeKanaId = id;
+  if (!state.kanaSeen) state.kanaSeen = {};
+  const isNew = !state.kanaSeen[id];
+  state.kanaSeen[id] = 1;
+  if (isNew) saveState();
+
+  document.querySelectorAll('.kana-tile').forEach(el => {
+    const match = el.dataset.kanaId === id;
+    el.classList.toggle('active', match);
+    if (match) el.classList.add('seen');
+  });
+
+  const spot = $('#kanaSpotlight');
+  if (spot) spot.innerHTML = renderKanaSpotlightHtml(k);
+
+  const badge = $('#kanaProgBadge');
+  if (badge) {
+    const seenCount = Object.keys(state.kanaSeen).filter(x => KANA_BY_ID[x]).length;
+    const rowsCleared = Object.keys(state.kanaRowsDone || {}).length;
+    badge.textContent = `已点读 ${seenCount}/46 · 通关 ${rowsCleared}/10 行`;
+  }
+
+  if (speak) {
+    speakClip(`jp_k_${k.id}`, k.h, { lang: 'jp' });
+  }
+}
+
+function playKanaRow(rowId) {
+  const row = KANA_ROWS.find(r => r.id === rowId);
+  if (!row) return;
+  const items = row.cols.filter(Boolean);
+  playSequence(
+    items.map(k => ({
+      key: `jp_k_${k.id}`,
+      fallbackText: k.h,
+      lang: 'jp',
+      onStart: () => {
+        selectKanaTile(k.id, { speak: false });
+        document.querySelectorAll('.kana-tile').forEach(el => {
+          el.classList.toggle('speaking', el.dataset.kanaId === k.id);
+        });
+      },
+    })),
+    () => {
+      document.querySelectorAll('.kana-tile.speaking').forEach(el => el.classList.remove('speaking'));
+    }
+  );
+}
+
+function openKanaTracer(kanaId) {
+  const k = KANA_BY_ID[kanaId] || ALL_KANA[0];
+  activeKanaId = k.id;
+  const idx = ALL_KANA.findIndex(x => x.id === k.id);
+  const prevId = ALL_KANA[(idx - 1 + ALL_KANA.length) % ALL_KANA.length].id;
+  const nextId = ALL_KANA[(idx + 1) % ALL_KANA.length].id;
+
+  openModal(`
+    <div class="trace-head">
+      <h3 class="jp-text">✍️ 描一描：${esc(k.h)} <small>(${esc(k.r)} · ${esc(k.k)})</small></h3>
+      <button class="k-btn primary" id="traceSay">🔊 听发音</button>
+    </div>
+    <p class="trace-sub">${k.emoji} <b class="jp-text">${esc(k.word)}</b>（${esc(k.wr)} · ${esc(k.zh)}）— 用手指或鼠标顺着浅色字形写一写吧！</p>
+    <div class="trace-wrap" style="--kc:${k.color};--kcd:${k.colorDark};--ksoft:${k.colorSoft}">
+      <canvas id="traceCanvas" width="280" height="280"></canvas>
+    </div>
+    <div class="trace-nav-row">
+      <button class="k-btn" id="tracePrev">← 上一个</button>
+      <button class="k-btn" id="traceClear">🧹 清空重写</button>
+      <button class="k-btn" id="traceNext">下一个 →</button>
+    </div>
+    <div class="sheet-btns">
+      <button class="btn ghost" data-close>返回</button>
+      <button class="btn" id="traceDone">🎉 写好啦！</button>
+    </div>
+  `);
+
+  speakClip(`jp_k_${k.id}`, k.h, { lang: 'jp' });
+
+  const canvas = $('#traceCanvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const SIZE = 280;
+  canvas.width = SIZE * dpr;
+  canvas.height = SIZE * dpr;
+  canvas.style.width = `${SIZE}px`;
+  canvas.style.height = `${SIZE}px`;
+  ctx.scale(dpr, dpr);
+
+  let hasDrawn = false;
+  function drawGuide() {
+    hasDrawn = false;
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    ctx.fillStyle = '#fffdf8';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+
+    // Practice dashed cross grid
+    ctx.save();
+    ctx.strokeStyle = '#eadfce';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(SIZE / 2, 12);
+    ctx.lineTo(SIZE / 2, SIZE - 12);
+    ctx.moveTo(12, SIZE / 2);
+    ctx.lineTo(SIZE - 12, SIZE / 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Ghosted guide character
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 107, 154, 0.22)';
+    ctx.font = '900 198px "Hiragino Maru Gothic ProN", "Yu Gothic", "Meiryo", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(k.h, SIZE / 2, SIZE / 2 + 12);
+    ctx.restore();
+  }
+  drawGuide();
+
+  let drawing = false;
+  let lastPt = null;
+  const getPt = e => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * SIZE, y: ((e.clientY - rect.top) / rect.height) * SIZE };
+  };
+
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    drawing = true;
+    hasDrawn = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    lastPt = getPt(e);
+    ctx.beginPath();
+    ctx.fillStyle = k.color;
+    ctx.arc(lastPt.x, lastPt.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    e.preventDefault();
+    const pt = getPt(e);
+    ctx.save();
+    ctx.strokeStyle = k.color;
+    ctx.lineWidth = 16;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(lastPt.x, lastPt.y);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+    ctx.restore();
+    lastPt = pt;
+  });
+  const stopDraw = () => { drawing = false; lastPt = null; };
+  canvas.addEventListener('pointerup', stopDraw);
+  canvas.addEventListener('pointercancel', stopDraw);
+
+  $('#traceSay').onclick = () => speakClip(`jp_k_${k.id}`, k.h, { lang: 'jp' });
+  $('#traceClear').onclick = () => { playSfx('tap'); drawGuide(); };
+  $('#tracePrev').onclick = () => { playSfx('tap'); openKanaTracer(prevId); };
+  $('#traceNext').onclick = () => { playSfx('tap'); openKanaTracer(nextId); };
+  $('#traceDone').onclick = () => {
+    if (!hasDrawn) {
+      showToast('先用手指或鼠标描一描再点完成哦 ✍️');
+      return;
+    }
+    const praise = pickPraise(PRAISES_JP);
+    playSfx('ok');
+    popCelebration(praise.text);
+    speakClip(praise.id, praise.text, { lang: 'jp' });
+    state.xp += 5;
+    saveState();
+    $('#hXp span').textContent = state.xp;
+    showToast(`太棒啦！学会写「${k.h}」了，获得 ⭐ +5`);
+  };
+}
+
+function startKanaGame(mode, rowId = 'row_a') {
+  stopSpeech();
+  const isAll = rowId === 'all';
+  const row = isAll ? null : KANA_ROWS.find(r => r.id === rowId);
+  const pool = isAll ? ALL_KANA : (row ? row.cols.filter(Boolean) : ALL_KANA.slice(0, 5));
+  const targets = isAll ? shuffle(pool).slice(0, 10) : shuffle(pool);
+
+  const steps = targets.map(kana => {
+    const sameRowOthers = pool.filter(x => x.id !== kana.id);
+    const otherPool = ALL_KANA.filter(x => x.id !== kana.id && !sameRowOthers.includes(x));
+    const distractors = [...shuffle(sameRowOthers), ...shuffle(otherPool)].slice(0, 3);
+    const opts = shuffle([kana, ...distractors]);
+    return {
+      type: mode === 'match' ? 'kana_match' : 'kana_listen',
+      kana,
+      opts,
+      ansIdx: opts.indexOf(kana),
+    };
+  });
+
+  const title = isAll
+    ? (mode === 'match' ? '全表例词配对挑战' : '全表 10 音听音挑战')
+    : `${row.name} · ${mode === 'match' ? '例词配对' : '听音找假名'}`;
+
+  lesson = {
+    isKanaGame: true,
+    kanaMode: mode,
+    rowId,
+    row,
+    course: COURSES.jp,
+    book: { id: 'jp_kana', lang: 'jp', title, titleZh: '五十音乐园', cover: 'jp_grt_konnichiwa.webp' },
+    station: { id: mode, name: mode === 'match' ? '例词配对' : '听音找假名', icon: mode === 'match' ? '🧩' : '🎧' },
+    steps,
+    i: 0,
+    ok: 0,
+    bad: 0,
+    combo: 0,
+    bestCombo: 0,
+    retried: new Set(),
+    sel: null,
+    checked: false,
+  };
+
+  PRAISES_JP.forEach(p => prefetchClip(p.id));
+  showScreen('lesson');
+  renderStep();
+}
+
 // ================= Home Screen =================
-function totalProgress() {
+function totalProgress(course = getCourse()) {
   let done = 0;
-  let total = BOOKS.length * STATIONS.length;
-  for (const b of BOOKS) {
-    done += Math.min(state.done[b.id] || 0, STATIONS.length);
+  let total = course.books.length * course.stations.length;
+  for (const b of course.books) {
+    done += Math.min(state.done[b.id] || 0, course.stations.length);
   }
   return [done, total];
 }
 
 function renderHome({ focusResume = false } = {}) {
-  const [done, total] = totalProgress();
+  const course = getCourse();
+  const isJp = course.id === 'jp';
+  const [done, total] = totalProgress(course);
+
+  document.body.classList.toggle('theme-jp', isJp);
+  const brandBadge = $('#brandBadge');
+  const brandSub = $('#brandSub');
+  if (brandBadge) brandBadge.textContent = course.icon;
+  if (brandSub) brandSub.textContent = course.brandSub;
+  document.querySelectorAll('#topLangSwitch [data-course]').forEach(btn => {
+    const active = btn.dataset.course === course.id;
+    btn.classList.toggle('on', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+
   $('#hXp span').textContent = state.xp;
   const y = new Date(); y.setDate(y.getDate() - 1);
   const streakActive = state.lastDay === todayStr() || state.lastDay === todayStr(y);
@@ -195,30 +624,50 @@ function renderHome({ focusResume = false } = {}) {
   $('#hStreak').classList.toggle('off', !streakActive);
   $('#hMusic').classList.toggle('off', !state.set.music);
 
-  const resume = getResumeTarget();
-  if (focusResume && resume && state.stage && state.stage !== 'all' && state.stage !== resume.book.stage) {
-    state.stage = resume.book.stage;
+  const resume = getResumeTarget(course);
+  const activeStageRaw = state.stageByCourse?.[course.id] || 'all';
+  if (focusResume && resume && activeStageRaw !== 'all' && activeStageRaw !== resume.book.stage) {
+    state.stageByCourse[course.id] = resume.book.stage;
     saveState();
   }
 
-  const activeStage = state.stage || 'all';
-  const stageTabsHtml = `
+  const courseSwitchHtml = `
+    <nav class="course-switch" aria-label="选择学科">
+      ${Object.values(COURSES).map(c => {
+        const [cd, ct] = totalProgress(c);
+        const on = c.id === course.id;
+        return `
+          <button class="course-pill${on ? ' on' : ''}${c.id === 'jp' ? ' jp' : ''}" data-course="${c.id}">
+            <span class="cp-ico">${c.icon}</span>
+            <span class="cp-body">
+              <b>${esc(c.name)}</b>
+              <small>${esc(c.shortSub)} · ${c.books.length} ${c.id === 'jp' ? '课' : '单元'}</small>
+            </span>
+            <span class="cp-prog">${cd}/${ct}</span>
+          </button>
+        `;
+      }).join('')}
+    </nav>
+  `;
+
+  const activeStage = state.stageByCourse?.[course.id] || 'all';
+  const stageTabsHtml = course.stages.length > 2 ? `
     <nav class="stage-tabs" aria-label="阶段筛选">
-      ${STAGES.map(st => `
+      ${course.stages.map(st => `
         <button class="stage-tab${activeStage === st.id ? ' on' : ''}" data-stage="${st.id}">
           ${esc(st.name)} <small>${esc(st.badge)}</small>
         </button>
       `).join('')}
     </nav>
-  `;
+  ` : '';
 
   const resumeBannerHtml = resume ? `
     <section class="resume-bar" style="--bc:${resume.book.color};--bcd:${resume.book.colorDark};--bsoft:${resume.book.colorSoft}">
       <img class="resume-thumb" src="images/${resume.book.cover}" alt="${esc(resume.book.title)}">
       <div class="resume-info">
-        <div class="resume-tag">${resume.allCleared ? '🎉 全馆已通关 · 去复习' : '📍 上次学到这里'}</div>
+        <div class="resume-tag">${resume.allCleared ? '🎉 本馆已通关 · 去复习' : '📍 上次学到这里'}</div>
         <div class="resume-title">${esc(resume.book.badge)} · ${esc(resume.book.titleZh)}</div>
-        <div class="resume-next">下一关：${STATIONS[resume.stIdx].icon} ${esc(STATIONS[resume.stIdx].name)}（${esc(STATIONS[resume.stIdx].en)}）</div>
+        <div class="resume-next">下一关：${course.stations[resume.stIdx].icon} ${esc(course.stations[resume.stIdx].name)}（${esc(course.stations[resume.stIdx].en)}）</div>
       </div>
       <div class="resume-actions">
         <button class="resume-go" data-resume-go="${resume.bookIdx}" data-resume-st="${resume.stIdx}">▶ 继续学习</button>
@@ -227,10 +676,10 @@ function renderHome({ focusResume = false } = {}) {
     </section>
   ` : '';
 
-  const stageMeta = Object.fromEntries(STAGES.map(st => [st.id, st]));
+  const stageMeta = Object.fromEntries(course.stages.map(st => [st.id, st]));
   let lastStage = '';
 
-  const booksHtml = BOOKS.map((book, bi) => {
+  const booksHtml = course.books.map((book, bi) => {
     if (activeStage !== 'all' && book.stage !== activeStage) return '';
     let dividerHtml = '';
     if (book.stage !== lastStage) {
@@ -248,10 +697,10 @@ function renderHome({ focusResume = false } = {}) {
         `;
       }
     }
-    const completed = Math.min(state.done[book.id] || 0, STATIONS.length);
-    const allDone = completed >= STATIONS.length;
+    const completed = Math.min(state.done[book.id] || 0, course.stations.length);
+    const allDone = completed >= course.stations.length;
     const isResumeCard = !!(resume && resume.book.id === book.id);
-    const stationsHtml = STATIONS.map((st, si) => {
+    const stationsHtml = course.stations.map((st, si) => {
       let cls = 'locked';
       if (si < completed) cls = 'done';
       else if (si === completed) cls = 'cur';
@@ -278,9 +727,9 @@ function renderHome({ focusResume = false } = {}) {
               <span class="book-badge">${esc(book.badge)}</span>
               ${isResumeCard ? '<span class="resume-pill">📍 接着这里学</span>' : ''}
             </div>
-            <h2 class="book-title">${esc(book.title)}</h2>
+            <h2 class="book-title${isJp ? ' jp-text' : ''}">${esc(book.title)}</h2>
             <div class="book-zh">${esc(book.titleZh)} · ${book.pages.length} 页精绘插画</div>
-            <div class="book-focus">核心词：${esc(book.focus)}</div>
+            <div class="book-focus${isJp ? ' jp-text' : ''}">核心词：${esc(book.focus)}</div>
           </div>
         </div>
         <div class="station-trail">${stationsHtml}</div>
@@ -288,17 +737,26 @@ function renderHome({ focusResume = false } = {}) {
     `;
   }).join('');
 
+  const showKanaSection = isJp && (activeStage === 'all' || activeStage === 'kana');
+  const showBooksSection = !isJp || activeStage === 'all' || activeStage === 'jp1';
+
+  const demoNoteHtml = isJp
+    ? `🌸 <b>阳光日语启蒙馆</b>：内置 46 个基础平假名五十音乐园（点读、手写描红、分行列听音/配对闯关）+ 5 课零基础情景绘本，东京母语原声 + 中文伴读，轻松开口说日语！`
+    : `💡 当前已上线 <b>${BOOKS.length}</b> 个 RAZ Level A 精绘单元（目标扩充至 60–80 单元，之后继续向 Level B 进阶）。每本第 1 关「听绘本」支持左右滑动/点两侧箭头翻页，右上角 ⚙️ 可调语速与解锁全部。`;
+
   $('#homeMain').innerHTML = `
-    <section class="level-hero">
+    ${courseSwitchHtml}
+
+    <section class="level-hero${isJp ? ' jp-hero' : ''}">
       <div class="hero-row">
         <div>
-          <span class="hero-pill">✨ RAZ Level A 精绘体系 · 双语原声</span>
-          <h1>${esc(LEVEL_INFO.title)}</h1>
-          <p>${esc(LEVEL_INFO.subtitle)}</p>
+          <span class="hero-pill">${esc(course.heroPill)}</span>
+          <h1>${esc(course.levelInfo.title)}</h1>
+          <p>${esc(course.levelInfo.subtitle)}</p>
         </div>
         <div class="hero-score">${done} / ${total} 关</div>
       </div>
-      <div class="hero-bar"><i style="width:${(done / total) * 100}%"></i></div>
+      <div class="hero-bar"><i style="width:${total ? (done / total) * 100 : 0}%"></i></div>
     </section>
 
     ${resumeBannerHtml}
@@ -306,14 +764,13 @@ function renderHome({ focusResume = false } = {}) {
     <div class="offline-bar" id="offlineBar"></div>
 
     ${stageTabsHtml}
-    <div class="books-list">${booksHtml}</div>
+    ${showKanaSection ? renderKanaSectionHtml() : ''}
+    ${showBooksSection ? `<div class="books-list">${booksHtml}</div>` : ''}
 
-    <div class="demo-note">
-      💡 当前已上线 <b>${BOOKS.length}</b> 个 RAZ Level A 精绘单元（目标扩充至 60–80 单元，之后继续向 Level B 进阶）。每本第 1 关「听绘本」支持左右滑动/点两侧箭头翻页，右上角 ⚙️ 可调语速与解锁全部。
-    </div>
+    <div class="demo-note">${demoNoteHtml}</div>
   `;
 
-  const shouldFocus = !!(focusResume && resume);
+  const shouldFocus = !!(focusResume && resume && !isJp);
   showScreen('home', { scrollTop: !shouldFocus });
   renderOfflineBar(getOfflineStatus());
 
@@ -383,8 +840,8 @@ function renderOfflineBar(st) {
 }
 
 // ================= Lesson Builder =================
-function buildStationSteps(book, stIdx) {
-  const stId = STATIONS[stIdx].id;
+function buildStationSteps(course, book, stIdx) {
+  const stId = course.stations[stIdx].id;
   const pages = book.pages;
   const byId = Object.fromEntries(pages.map(p => [p.id, p]));
 
@@ -437,18 +894,25 @@ function buildStationSteps(book, stIdx) {
   });
 }
 
-function startStation(bookIdx, stIdx) {
+function startStation(bookIdx, stIdx, courseId = state.course) {
   stopSpeech();
-  const book = BOOKS[bookIdx];
-  state.lastBookId = book.id;
-  state.lastStIdx = stIdx;
+  const course = getCourse(courseId);
+  const book = course.books[bookIdx];
+  if (!book) return;
+  if (!state.lastByCourse) state.lastByCourse = { en: { bookId: '', stIdx: 0 }, jp: { bookId: '', stIdx: 0 } };
+  state.lastByCourse[course.id] = { bookId: book.id, stIdx };
+  if (course.id === 'en') {
+    state.lastBookId = book.id;
+    state.lastStIdx = stIdx;
+  }
   saveState();
-  const steps = buildStationSteps(book, stIdx);
+  const steps = buildStationSteps(course, book, stIdx);
   lesson = {
+    course,
     bookIdx,
     stIdx,
     book,
-    station: STATIONS[stIdx],
+    station: course.stations[stIdx],
     steps,
     i: 0,
     ok: 0,
@@ -460,7 +924,7 @@ function startStation(bookIdx, stIdx) {
     checked: false,
   };
   // Prefetch praises
-  PRAISES_EN.forEach(p => prefetchClip(p.id));
+  course.praises.forEach(p => prefetchClip(p.id));
   showScreen('lesson');
   renderStep();
 }
@@ -488,6 +952,9 @@ function renderStep(turnDir = 0) {
   mainBtn.style.display = '';
 
   let html = '';
+  const isJp = isJpBook(lesson.book);
+  const lang = bookLang(lesson.book);
+  const showRomaji = isJp && state.set.showRomaji;
 
   if (step.type === 'story_page') {
     stage.classList.add('layout-story');
@@ -517,13 +984,17 @@ function renderStep(turnDir = 0) {
             <div class="book-leaf-text">
               <div class="story-meta-row">
                 <span class="mode-badge">📖 ${esc(lesson.book.title)} · ${step.pageNum}/${step.pageTotal}</span>
-                <button class="mini-toggle${state.set.showZh ? ' on' : ''}" data-toggle-zh>${state.set.showZh ? '中文：显示' : '中文：隐藏'}</button>
+                <div class="story-toggles">
+                  ${isJp ? `<button class="mini-toggle${state.set.showRomaji ? ' on' : ''}" data-toggle-romaji>${state.set.showRomaji ? '罗马音：开' : '罗马音：关'}</button>` : ''}
+                  <button class="mini-toggle${state.set.showZh ? ' on' : ''}" data-toggle-zh>${state.set.showZh ? '中文：显示' : '中文：隐藏'}</button>
+                </div>
               </div>
               <div class="story-text-card">
-                <div class="story-en">${highlightKw(p.en, p.kw, true)}</div>
+                <div class="story-en${isJp ? ' jp-text' : ''}">${highlightKw(p.en, p.kw, true, isJp)}</div>
+                ${isJp && p.romaji ? `<div class="story-romaji${state.set.showRomaji ? '' : ' hide'}" id="storyRomaji">${esc(p.romaji)}</div>` : ''}
                 <div class="story-zh${state.set.showZh ? '' : ' hide'}" id="storyZh">${esc(p.zh)}</div>
                 <div class="story-controls">
-                  ${sayControls({ showZhBtn: true })}
+                  ${sayControls({ showZhBtn: true, isJp })}
                 </div>
               </div>
               <div class="book-pager">
@@ -557,7 +1028,8 @@ function renderStep(turnDir = 0) {
         ${step.pages.map((p, idx) => `
           <button class="wall-card" data-wall="${idx}">
             <img src="images/${p.img}" alt="${esc(p.en)}">
-            <b>${highlightKw(p.en, p.kw, false)}</b>
+            <b class="${isJp ? 'jp-text' : ''}">${highlightKw(p.en, p.kw, false, isJp)}</b>
+            ${showRomaji && p.romaji ? `<em class="wall-romaji">${esc(p.romaji)}</em>` : ''}
             <small>${esc(p.zh)}</small>
           </button>
         `).join('')}
@@ -573,13 +1045,15 @@ function renderStep(turnDir = 0) {
       <div class="pane-ctrl">
         <div class="mode-row">
           <span class="mode-badge">🎧 听音找图 · ${esc(lesson.book.title)}</span>
-          <button class="mini-toggle${hideTxt ? ' on' : ''}" data-toggle-hide>${hideTxt ? '🙈 纯听力：开' : '👀 显示英文'}</button>
+          <button class="mini-toggle${hideTxt ? ' on' : ''}" data-toggle-hide>${hideTxt ? '🙈 纯听力：开' : (isJp ? '👀 显示日语' : '👀 显示英文')}</button>
         </div>
         <h2 class="prompt-title">听一听，选出正确的插画</h2>
         <div class="say-bar">
-          ${sayControls()}
-          <div class="sent-bubble${hideTxt ? ' hidden-text' : ''}" data-say>
-            ${hideTxt ? '🎧 仔细听，点喇叭可重播…' : highlightKw(p.en, p.kw, false)}
+          ${sayControls({ isJp })}
+          <div class="sent-bubble${hideTxt ? ' hidden-text' : ''}${isJp ? ' jp-text' : ''}" data-say>
+            ${hideTxt
+              ? '🎧 仔细听，点喇叭可重播…'
+              : `${highlightKw(p.en, p.kw, false, isJp)}${showRomaji && p.romaji ? `<span class="opt-romaji">${esc(p.romaji)}</span>` : ''}`}
           </div>
         </div>
       </div>
@@ -610,9 +1084,10 @@ function renderStep(turnDir = 0) {
         <h2 class="prompt-title">这幅插画说的是哪一句话？</h2>
         <div class="sent-list">
           ${step.opts.map((o, idx) => `
-            <button class="sent-opt" data-opt="${idx}">
+            <button class="sent-opt${isJp ? ' jp-text' : ''}" data-opt="${idx}">
               <span class="opt-num">${idx + 1}</span>
-              ${highlightKw(o.en, o.kw, false)}
+              <span class="sent-opt-main">${highlightKw(o.en, o.kw, false, isJp)}</span>
+              ${showRomaji && o.romaji ? `<span class="opt-romaji">${esc(o.romaji)}</span>` : ''}
             </button>
           `).join('')}
         </div>
@@ -633,16 +1108,22 @@ function renderStep(turnDir = 0) {
         </div>
         <h2 class="prompt-title">看图听音，把关键词放进句子里</h2>
         <div class="say-bar">
-          ${sayControls()}
+          ${sayControls({ isJp })}
           <div class="sent-bubble" data-say>🎧 点喇叭听完整句子</div>
         </div>
-        <div class="fill-sentence">
+        <div class="fill-sentence${isJp ? ' jp-text' : ''}">
           ${esc(p.blank.pre)}<span class="blank-slot" id="blankSlot">___</span>${esc(p.blank.post)}
         </div>
         <div class="tile-row">
-          ${step.words.map((w, idx) => `
-            <button class="word-tile" data-opt="${idx}">${esc(w)}</button>
-          `).join('')}
+          ${step.words.map((w, idx) => {
+            const rm = showRomaji ? kwRomaji(w, lesson.book) : '';
+            return `
+              <button class="word-tile${isJp ? ' jp-text' : ''}" data-opt="${idx}">
+                <span>${esc(w)}</span>
+                ${rm ? `<small class="tile-romaji">${esc(rm)}</small>` : ''}
+              </button>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
@@ -655,9 +1136,10 @@ function renderStep(turnDir = 0) {
           <span class="mode-badge">🧩 绘本小测验 · ${esc(lesson.book.title)}</span>
         </div>
         <div class="say-bar">
-          ${sayControls()}
-          <div class="sent-bubble" data-say>
+          ${sayControls({ isJp })}
+          <div class="sent-bubble${isJp ? ' jp-text' : ''}" data-say>
             ${esc(qz.q)}
+            ${showRomaji && qz.romaji ? `<span class="opt-romaji">${esc(qz.romaji)}</span>` : ''}
             <span class="q-zh">${esc(qz.zh)}</span>
           </div>
         </div>
@@ -673,6 +1155,65 @@ function renderStep(turnDir = 0) {
         </div>
       </div>
     `;
+  } else if (step.type === 'kana_listen') {
+    stage.classList.add('layout-4up');
+    const k = step.kana;
+    html = `
+      <div class="pane-ctrl">
+        <div class="mode-row">
+          <span class="mode-badge">🎧 五十音听音找假名 · ${esc(lesson.book.title)}</span>
+        </div>
+        <h2 class="prompt-title">仔细听发音，找出对应的平假名</h2>
+        <div class="say-bar">
+          ${sayControls({ isJp: true })}
+          <button class="spk-btn zh-btn" data-kana-hint>💡 听例词提示</button>
+        </div>
+      </div>
+      <div class="pane-art">
+        <div class="kana-quiz-grid">
+          ${step.opts.map((o, idx) => `
+            <button class="kana-opt-card jp-text" data-opt="${idx}" style="--kc:${o.color};--kcd:${o.colorDark};--ksoft:${o.colorSoft}">
+              <span class="opt-num">${idx + 1}</span>
+              <span class="koc-char">${esc(o.h)}</span>
+              ${state.set.showKatakana ? `<span class="koc-k">${esc(o.k)}</span>` : ''}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  } else if (step.type === 'kana_match') {
+    stage.classList.add('layout-4up');
+    const k = step.kana;
+    const maskedWord = k.word.replace(k.h, '___');
+    html = `
+      <div class="pane-ctrl">
+        <div class="mode-row">
+          <span class="mode-badge">🧩 五十音例词配对 · ${esc(lesson.book.title)}</span>
+        </div>
+        <h2 class="prompt-title">听一听例词，空白处是哪个平假名？</h2>
+        <div class="say-bar">
+          ${sayControls({ isJp: true })}
+          <div class="sent-bubble kana-match-bubble" data-say>
+            <span class="kmb-emoji">${k.emoji}</span>
+            <span class="kmb-body">
+              <b class="jp-text">${esc(maskedWord)}</b>
+              <small>${showRomaji ? `${esc(k.wr)} · ` : ''}${esc(k.zh)}</small>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="pane-art">
+        <div class="kana-quiz-grid">
+          ${step.opts.map((o, idx) => `
+            <button class="kana-opt-card jp-text" data-opt="${idx}" style="--kc:${o.color};--kcd:${o.colorDark};--ksoft:${o.colorSoft}">
+              <span class="opt-num">${idx + 1}</span>
+              <span class="koc-char">${esc(o.h)}</span>
+              ${showRomaji ? `<span class="koc-r">${esc(o.r)}</span>` : ''}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
   }
 
   $('#lBody').innerHTML = html;
@@ -680,9 +1221,13 @@ function renderStep(turnDir = 0) {
 
   // Auto-speak for audio-led modes
   if (step.type === 'story_page' || step.type === 'listen' || step.type === 'fill') {
-    speakClip(`en_${step.page.id}`, step.page.en);
+    speakClip(primaryClipKey(lesson.book, step.page.id), step.page.en, { lang });
   } else if (step.type === 'quiz') {
-    speakClip(`en_${step.quiz.id}`, step.quiz.q);
+    speakClip(primaryClipKey(lesson.book, step.quiz.id), step.quiz.q, { lang });
+  } else if (step.type === 'kana_listen') {
+    speakClip(`jp_k_${step.kana.id}`, step.kana.h, { lang: 'jp' });
+  } else if (step.type === 'kana_match') {
+    speakClip(`jp_kw_k_${step.kana.id}`, step.kana.word, { lang: 'jp' });
   } else if (step.type === 'story_wall') {
     runWallPlayAll(step.pages);
   }
@@ -690,8 +1235,12 @@ function renderStep(turnDir = 0) {
   // Prefetch next step audio
   const nextStep = lesson.steps[lesson.i + 1];
   if (nextStep) {
-    if (nextStep.page) prefetchClip(`en_${nextStep.page.id}`);
-    if (nextStep.quiz) prefetchClip(`en_${nextStep.quiz.id}`);
+    if (nextStep.page) prefetchClip(primaryClipKey(lesson.book, nextStep.page.id));
+    if (nextStep.quiz) prefetchClip(primaryClipKey(lesson.book, nextStep.quiz.id));
+    if (nextStep.kana) {
+      prefetchClip(`jp_k_${nextStep.kana.id}`);
+      prefetchClip(`jp_kw_k_${nextStep.kana.id}`);
+    }
   }
 }
 
@@ -702,11 +1251,13 @@ function litWallCard(idx) {
 }
 
 function runWallPlayAll(pages) {
+  const book = lesson?.book;
+  const lang = bookLang(book);
   playSequence(
     pages.map((p, idx) => ({
-      key: `en_${p.id}`,
+      key: primaryClipKey(book, p.id),
       fallbackText: p.en,
-      lang: 'en',
+      lang,
       onStart: () => litWallCard(idx),
     })),
     () => litWallCard(-1)
@@ -725,9 +1276,10 @@ function selectOption(idx) {
     el.classList.toggle('sel', j === idx);
   });
 
+  const lang = bookLang(lesson.book);
   if (step.type === 'look') {
     const chosen = step.opts[idx];
-    speakClip(`en_${chosen.id}`, chosen.en);
+    speakClip(primaryClipKey(lesson.book, chosen.id), chosen.en, { lang });
   } else if (step.type === 'fill') {
     const word = step.words[idx];
     const slot = $('#blankSlot');
@@ -735,17 +1287,17 @@ function selectOption(idx) {
       slot.textContent = word;
       slot.classList.add('filled');
     }
-    speakClip(kwKey(word), word);
+    speakClip(kwKey(word, lesson.book), word, { lang });
   }
 
   $('#lMain').disabled = false;
 }
 
-function pickPraise() {
+function pickPraise(praises) {
   let idx;
-  do { idx = (Math.random() * PRAISES_EN.length) | 0; } while (idx === lastPraiseIdx);
+  do { idx = (Math.random() * praises.length) | 0; } while (idx === lastPraiseIdx && praises.length > 1);
   lastPraiseIdx = idx;
-  return PRAISES_EN[idx];
+  return praises[idx];
 }
 
 function popCelebration(word) {
@@ -781,6 +1333,7 @@ function checkAnswer() {
     else if (j === lesson.sel) el.classList.add('wrong');
   });
 
+  const isKanaStep = step.type === 'kana_listen' || step.type === 'kana_match';
   const targetPage = step.type === 'quiz' ? step.answerPage : step.page;
 
   if (step.type === 'fill') {
@@ -798,20 +1351,42 @@ function checkAnswer() {
   // Bump progress bar immediately upon answering
   $('#lBar').style.width = `${((lesson.i + 1) / lesson.steps.length) * 100}%`;
 
+  const isJp = isJpBook(lesson.book);
+  const lang = bookLang(lesson.book);
+
+  let detailHtml = '';
+  let replayKey = '';
+  let replayText = '';
+  let retryKey = '';
+
+  if (isKanaStep) {
+    const k = step.kana;
+    detailHtml = `<span class="jp-text"><b>${esc(k.h)}</b> (${esc(k.r)} · ${esc(k.k)})</span> · ${k.emoji} <span class="jp-text">${highlightKanaInWord(k.word, k.h)}</span><span>${esc(k.zh)}</span>`;
+    replayKey = `jp_k_${k.id}`;
+    replayText = k.h;
+    retryKey = `${step.type}_${k.id}`;
+  } else {
+    const romajiNote = isJp && state.set.showRomaji && targetPage.romaji ? ` (${esc(targetPage.romaji)})` : '';
+    detailHtml = `${highlightKw(targetPage.en, targetPage.kw, false, isJp)}${romajiNote}<span>${esc(targetPage.zh)}</span>`;
+    replayKey = primaryClipKey(lesson.book, targetPage.id);
+    replayText = targetPage.en;
+    retryKey = step.type === 'quiz' ? step.quiz.id : targetPage.id;
+  }
+
   if (isRight) {
     lesson.ok++;
     lesson.combo++;
     lesson.bestCombo = Math.max(lesson.bestCombo, lesson.combo);
-    const praise = pickPraise();
+    const praise = pickPraise(lesson.course.praises);
     playSfx('ok');
     popCelebration(praise.text);
-    speakClip(praise.id, praise.text);
+    speakClip(praise.id, praise.text, { lang });
     foot.className = 'foot ok';
     fb.innerHTML = `
-      <div class="fb-face">☀️</div>
+      <div class="fb-face">${isJp ? '🌸' : '☀️'}</div>
       <div class="fb-text">
         <b>${esc(praise.text)} 🎉</b>
-        <p>${highlightKw(targetPage.en, targetPage.kw, false)}<span>${esc(targetPage.zh)}</span></p>
+        <p>${detailHtml}</p>
       </div>
     `;
   } else {
@@ -821,7 +1396,7 @@ function checkAnswer() {
     stopSpeech();
     setTimeout(() => {
       if (lesson && lesson.checked && lesson.steps[lesson.i] === step) {
-        speakClip(`en_${targetPage.id}`, targetPage.en);
+        speakClip(replayKey, replayText, { lang });
       }
     }, 620);
     foot.className = 'foot bad';
@@ -829,11 +1404,10 @@ function checkAnswer() {
       <div class="fb-face">🤔</div>
       <div class="fb-text">
         <b>再看一看绿色框里的正确答案哦</b>
-        <p>${highlightKw(targetPage.en, targetPage.kw, false)}<span>${esc(targetPage.zh)}</span></p>
+        <p>${detailHtml}</p>
       </div>
     `;
     // Queue a friendly retry at the end once
-    const retryKey = step.type === 'quiz' ? step.quiz.id : targetPage.id;
     if (!lesson.retried.has(retryKey)) {
       lesson.retried.add(retryKey);
       lesson.steps.push(step);
@@ -943,11 +1517,23 @@ function finishStation() {
   const xpEarned = 15 + lesson.ok * 2;
   state.xp += xpEarned;
 
-  const bookId = lesson.book.id;
-  state.lastBookId = bookId;
-  state.lastStIdx = lesson.stIdx;
-  if ((state.done[bookId] || 0) <= lesson.stIdx) {
-    state.done[bookId] = lesson.stIdx + 1;
+  const course = lesson.course;
+  if (lesson.isKanaGame) {
+    if (lesson.rowId && lesson.rowId !== 'all' && acc >= 70) {
+      if (!state.kanaRowsDone) state.kanaRowsDone = {};
+      state.kanaRowsDone[lesson.rowId] = 1;
+    }
+  } else {
+    const bookId = lesson.book.id;
+    if (!state.lastByCourse) state.lastByCourse = { en: { bookId: '', stIdx: 0 }, jp: { bookId: '', stIdx: 0 } };
+    state.lastByCourse[course.id] = { bookId, stIdx: lesson.stIdx };
+    if (course.id === 'en') {
+      state.lastBookId = bookId;
+      state.lastStIdx = lesson.stIdx;
+    }
+    if ((state.done[bookId] || 0) <= lesson.stIdx) {
+      state.done[bookId] = lesson.stIdx + 1;
+    }
   }
 
   const t = todayStr();
@@ -961,19 +1547,55 @@ function finishStation() {
   const stars = acc >= 90 ? 3 : acc >= 70 ? 2 : 1;
   playSfx('cheer');
 
-  // Randomly pick an English or Chinese celebration voice (never repeating the previous one!)
+  // Randomly pick a target-language or Chinese celebration voice (never repeating the previous one!)
+  const winPool = course.winLines;
   let wi;
-  do { wi = (Math.random() * WIN_LINES.length) | 0; } while (wi === lastWinIdx && WIN_LINES.length > 1);
+  do { wi = (Math.random() * winPool.length) | 0; } while (wi === lastWinIdx && winPool.length > 1);
   lastWinIdx = wi;
-  const winLine = WIN_LINES[wi];
+  const winLine = winPool[wi];
   setTimeout(() => {
     speakClip(winLine.id, winLine.text, { lang: winLine.lang });
   }, 450);
 
-  const hasNextStation = lesson.stIdx + 1 < STATIONS.length;
+  if (lesson.isKanaGame) {
+    const curRowIdx = lesson.row ? KANA_ROWS.findIndex(r => r.id === lesson.row.id) : -1;
+    const nextRow = curRowIdx >= 0 && curRowIdx + 1 < KANA_ROWS.length ? KANA_ROWS[curRowIdx + 1] : null;
+    const replayMode = lesson.kanaMode;
+    const replayRowId = lesson.rowId;
+
+    $('#fBody').innerHTML = `
+      <div class="finish-hero kana-finish-hero">
+        <span class="jp-text">${lesson.row ? esc(lesson.row.cols[0].h) : 'あ'}</span>
+      </div>
+      <h1>${lesson.bad === 0 ? '全部答对！太棒了！' : `${esc(lesson.book.title)} 完成啦！`}</h1>
+      <div class="finish-sub">🌸 五十音乐园 · ${esc(lesson.book.title)}</div>
+      <div class="stars-row">
+        ${[0, 1, 2].map(i => `<span class="${i < stars ? '' : 'off'}">⭐</span>`).join('')}
+      </div>
+      <div class="finish-tiles">
+        <div class="f-tile" style="--tc:#ff9f1c"><b>获得星星</b><span>⭐ +${xpEarned}</span></div>
+        <div class="f-tile" style="--tc:#4ec527"><b>正确率</b><span>🎯 ${acc}%</span></div>
+        <div class="f-tile" style="--tc:#25a9f5"><b>最高连对</b><span>🔥 ${lesson.bestCombo}</span></div>
+      </div>
+    `;
+    $('#fActions').innerHTML = `
+      <button class="btn ghost" id="fHome">回到五十音乐园</button>
+      <button class="btn" id="fKanaAgain">再玩一次 🔁</button>
+      ${nextRow ? `<button class="btn sun" id="fNextRow">下一行：${esc(nextRow.name)} →</button>` : ''}
+    `;
+    $('#fHome').onclick = () => { stopSpeech(); lesson = null; renderHome({ focusResume: false }); };
+    $('#fKanaAgain').onclick = () => startKanaGame(replayMode, replayRowId);
+    if (nextRow) {
+      $('#fNextRow').onclick = () => startKanaGame(replayMode, nextRow.id);
+    }
+    showScreen('finish');
+    return;
+  }
+
+  const hasNextStation = lesson.stIdx + 1 < course.stations.length;
   const nextBookIdx = hasNextStation ? lesson.bookIdx : lesson.bookIdx + 1;
   const nextStIdx = hasNextStation ? lesson.stIdx + 1 : 0;
-  const hasNextBook = !hasNextStation && nextBookIdx < BOOKS.length;
+  const hasNextBook = !hasNextStation && nextBookIdx < course.books.length;
 
   $('#fBody').innerHTML = `
     <div class="finish-hero">
@@ -997,16 +1619,16 @@ function finishStation() {
 
   $('#fActions').innerHTML = `
     <button class="btn ghost" id="fHome">回到书架</button>
-    ${hasNextStation ? `<button class="btn sun" id="fNextSt">下一关：${STATIONS[nextStIdx].icon} ${STATIONS[nextStIdx].name} →</button>` : ''}
-    ${hasNextBook ? `<button class="btn sun" id="fNextBook">下一本：📖 ${esc(BOOKS[nextBookIdx].titleZh)} →</button>` : ''}
+    ${hasNextStation ? `<button class="btn sun" id="fNextSt">下一关：${course.stations[nextStIdx].icon} ${course.stations[nextStIdx].name} →</button>` : ''}
+    ${hasNextBook ? `<button class="btn sun" id="fNextBook">下一本：📖 ${esc(course.books[nextBookIdx].titleZh)} →</button>` : ''}
   `;
 
   $('#fHome').onclick = () => { stopSpeech(); lesson = null; renderHome({ focusResume: true }); };
   if (hasNextStation) {
-    $('#fNextSt').onclick = () => startStation(nextBookIdx, nextStIdx);
+    $('#fNextSt').onclick = () => startStation(nextBookIdx, nextStIdx, course.id);
   }
   if (hasNextBook) {
-    $('#fNextBook').onclick = () => startStation(nextBookIdx, 0);
+    $('#fNextBook').onclick = () => startStation(nextBookIdx, 0, course.id);
   }
 
   showScreen('finish');
@@ -1034,7 +1656,7 @@ function openSettings() {
   openModal(`
     <h3>⚙️ 家长设置</h3>
     <div class="set-row">
-      <div>原声语音包<small>已预生成 ${clipCount} 条 Google Gemini 3.8 双语原声</small></div>
+      <div>原声语音包<small>已预生成 ${clipCount} 条 Google Gemini 3.8 英/日/中三语原声</small></div>
       <span style="font-size:13px;color:var(--green-d);font-weight:900">✓ 已就绪</span>
     </div>
     <div class="set-row">
@@ -1049,11 +1671,15 @@ function openSettings() {
       <input type="range" id="sRate" class="rate-slider" min="0.80" max="1.25" step="0.05" value="${curRate.toFixed(2)}">
     </div>
     <div class="set-row">
-      <div>绘本默认显示中文<small>听绘本时在英文下方显示中文翻译</small></div>
+      <div>绘本默认显示中文<small>听绘本时在下方显示中文翻译</small></div>
       <button class="switch${state.set.showZh ? ' on' : ''}" data-set="showZh"></button>
     </div>
     <div class="set-row">
-      <div>纯听力模式<small>「听音找图」隐藏英文，纯靠耳朵听</small></div>
+      <div>日语显示罗马音<small>零基础小朋友与家长伴读的发音提示（ohayou 等）</small></div>
+      <button class="switch${state.set.showRomaji ? ' on' : ''}" data-set="showRomaji"></button>
+    </div>
+    <div class="set-row">
+      <div>纯听力模式<small>「听音找图」隐藏文字，纯靠耳朵听</small></div>
       <button class="switch${state.set.hideListenText ? ' on' : ''}" data-set="hideListenText"></button>
     </div>
     <div class="set-row">
@@ -1069,8 +1695,9 @@ function openSettings() {
       <button class="switch${state.set.unlockAll ? ' on' : ''}" data-set="unlockAll"></button>
     </div>
     <div class="sheet-btns">
-      <button class="btn ghost" id="sTestEn">🔊 试听英文</button>
-      <button class="btn sun" id="sTestZh">🔊 试听中文</button>
+      <button class="btn ghost" id="sTestEn">🔊 英文</button>
+      <button class="btn ghost" id="sTestJp">🌸 日语</button>
+      <button class="btn sun" id="sTestZh">🔊 中文</button>
     </div>
     <div class="sheet-btns">
       <button class="btn red" id="sReset">重置进度</button>
@@ -1099,7 +1726,10 @@ function openSettings() {
     saveState();
     syncAudioSettings();
   };
-  $('#sRate').onchange = () => speakClip('en_col_apple_red', 'The apple is red.');
+  $('#sRate').onchange = () => {
+    if (state.course === 'jp') speakClip('jp_grt_konnichiwa', 'こんにちは！', { lang: 'jp' });
+    else speakClip('en_col_apple_red', 'The apple is red.');
+  };
 
   $('#sOffSync').onclick = () => {
     startOfflineDownload();
@@ -1111,6 +1741,7 @@ function openSettings() {
   };
 
   $('#sTestEn').onclick = () => speakClip('en_col_apple_red', 'The apple is red.');
+  $('#sTestJp').onclick = () => speakClip('jp_grt_konnichiwa', 'こんにちは！', { lang: 'jp' });
   $('#sTestZh').onclick = () => speakClip('zh_col_apple_red', '苹果是红色的。', { lang: 'zh' });
 
   let armed = false;
@@ -1131,19 +1762,32 @@ function openSettings() {
 
 // ================= Event Delegation =================
 $('#homeMain').addEventListener('click', e => {
+  const courseBtn = e.target.closest('[data-course]');
+  if (courseBtn) {
+    const nextCourse = courseBtn.dataset.course;
+    if (nextCourse && nextCourse !== state.course && COURSES[nextCourse]) {
+      state.course = nextCourse;
+      saveState();
+      playSfx('tap');
+      renderHome({ focusResume: false });
+    }
+    return;
+  }
   const resumeGo = e.target.closest('[data-resume-go]');
   if (resumeGo) {
     playSfx('tap');
-    startStation(+resumeGo.dataset.resumeGo, +resumeGo.dataset.resumeSt);
+    startStation(+resumeGo.dataset.resumeGo, +resumeGo.dataset.resumeSt, state.course);
     return;
   }
   const resumeLoc = e.target.closest('[data-resume-loc]');
   if (resumeLoc) {
     playSfx('tap');
+    const course = getCourse();
     const bid = resumeLoc.dataset.resumeLoc;
-    const targetBook = BOOKS.find(b => b.id === bid);
-    if (targetBook && state.stage !== 'all' && state.stage !== targetBook.stage) {
-      state.stage = targetBook.stage;
+    const targetBook = course.books.find(b => b.id === bid);
+    const curStage = state.stageByCourse?.[course.id] || 'all';
+    if (targetBook && curStage !== 'all' && curStage !== targetBook.stage) {
+      state.stageByCourse[course.id] = targetBook.stage;
       saveState();
       renderHome({ focusResume: false });
     }
@@ -1160,9 +1804,62 @@ $('#homeMain').addEventListener('click', e => {
     pauseOfflineDownload();
     return;
   }
+  // Gojuon (五十音乐园) interactions
+  const kanaTile = e.target.closest('[data-kana-id]');
+  if (kanaTile) {
+    selectKanaTile(kanaTile.dataset.kanaId, { speak: true });
+    return;
+  }
+  const kanaSay = e.target.closest('[data-kana-say]');
+  if (kanaSay) {
+    const k = KANA_BY_ID[kanaSay.dataset.kanaSay];
+    if (k) speakClip(`jp_k_${k.id}`, k.h, { lang: 'jp' });
+    return;
+  }
+  const kanaSlow = e.target.closest('[data-kana-slow]');
+  if (kanaSlow) {
+    const k = KANA_BY_ID[kanaSlow.dataset.kanaSlow];
+    if (k) speakClip(`jp_k_${k.id}`, k.h, { lang: 'jp', slow: true });
+    return;
+  }
+  const kanaWord = e.target.closest('[data-kana-word]');
+  if (kanaWord) {
+    const k = KANA_BY_ID[kanaWord.dataset.kanaWord];
+    if (k) speakClip(`jp_kw_k_${k.id}`, k.word, { lang: 'jp' });
+    return;
+  }
+  const kanaTrace = e.target.closest('[data-kana-trace]');
+  if (kanaTrace) {
+    playSfx('tap');
+    openKanaTracer(kanaTrace.dataset.kanaTrace);
+    return;
+  }
+  const kanaPlayRow = e.target.closest('[data-kana-play-row]');
+  if (kanaPlayRow) {
+    playSfx('tap');
+    playKanaRow(kanaPlayRow.dataset.kanaPlayRow);
+    return;
+  }
+  const kanaGame = e.target.closest('[data-kana-game]');
+  if (kanaGame) {
+    playSfx('tap');
+    startKanaGame(kanaGame.dataset.kanaGame, kanaGame.dataset.row || 'row_a');
+    return;
+  }
+  if (e.target.closest('[data-toggle-katakana]')) {
+    state.set.showKatakana = !state.set.showKatakana;
+    saveState();
+    playSfx('tap');
+    renderHome({ focusResume: false });
+    return;
+  }
+
   const tab = e.target.closest('.stage-tab');
   if (tab) {
-    state.stage = tab.dataset.stage;
+    const course = getCourse();
+    if (!state.stageByCourse) state.stageByCourse = { en: 'all', jp: 'all' };
+    state.stageByCourse[course.id] = tab.dataset.stage;
+    if (course.id === 'en') state.stage = tab.dataset.stage;
     saveState();
     playSfx('tap');
     renderHome({ focusResume: false });
@@ -1176,12 +1873,14 @@ $('#homeMain').addEventListener('click', e => {
     return;
   }
   playSfx('tap');
-  startStation(+btn.dataset.book, +btn.dataset.st);
+  startStation(+btn.dataset.book, +btn.dataset.st, state.course);
 });
 
 $('#lBody').addEventListener('click', e => {
   if (!lesson) return;
   const step = lesson.steps[lesson.i];
+  const isJp = isJpBook(lesson.book);
+  const lang = bookLang(lesson.book);
 
   // Storybook page-turn controls & dots
   if (e.target.closest('[data-page-prev]')) {
@@ -1211,7 +1910,7 @@ $('#lBody').addEventListener('click', e => {
     e.stopPropagation();
     playSfx('pop');
     const kw = kwEl.dataset.kw;
-    speakClip(kwKey(kw), kw);
+    speakClip(kwKey(kw, lesson.book), kw, { lang });
     return;
   }
 
@@ -1222,7 +1921,7 @@ $('#lBody').addEventListener('click', e => {
     artBtn.classList.remove('bounce');
     void artBtn.offsetWidth;
     artBtn.classList.add('bounce');
-    speakClip(`en_${step.page.id}`, step.page.en);
+    speakClip(primaryClipKey(lesson.book, step.page.id), step.page.en, { lang });
     return;
   }
 
@@ -1231,7 +1930,8 @@ $('#lBody').addEventListener('click', e => {
   if (wallCard && step.pages) {
     const idx = +wallCard.dataset.wall;
     const p = step.pages[idx];
-    speakClip(`en_${p.id}`, p.en, {
+    speakClip(primaryClipKey(lesson.book, p.id), p.en, {
+      lang,
       onStart: () => litWallCard(idx),
       onEnd: () => litWallCard(-1),
     });
@@ -1241,6 +1941,17 @@ $('#lBody').addEventListener('click', e => {
   // Play all in wall
   if (e.target.closest('[data-play-all]') && step.pages) {
     runWallPlayAll(step.pages);
+    return;
+  }
+
+  // Toggle Romaji visibility in Japanese storybook
+  if (e.target.closest('[data-toggle-romaji]')) {
+    state.set.showRomaji = !state.set.showRomaji;
+    saveState();
+    const btn = e.target.closest('[data-toggle-romaji]');
+    btn.classList.toggle('on', state.set.showRomaji);
+    btn.textContent = state.set.showRomaji ? '罗马音：开' : '罗马音：关';
+    $('#storyRomaji')?.classList.toggle('hide', !state.set.showRomaji);
     return;
   }
 
@@ -1262,11 +1973,12 @@ $('#lBody').addEventListener('click', e => {
     const btn = e.target.closest('[data-toggle-hide]');
     const hide = state.set.hideListenText;
     btn.classList.toggle('on', hide);
-    btn.textContent = hide ? '🙈 纯听力：开' : '👀 显示英文';
+    btn.textContent = hide ? '🙈 纯听力：开' : (isJp ? '👀 显示日语' : '👀 显示英文');
     const bubble = $('#lBody .sent-bubble');
     if (bubble && step.page) {
       bubble.classList.toggle('hidden-text', hide);
-      bubble.innerHTML = hide ? '🎧 仔细听，点喇叭可重播…' : highlightKw(step.page.en, step.page.kw, false);
+      const rm = isJp && state.set.showRomaji && step.page.romaji ? `<span class="opt-romaji">${esc(step.page.romaji)}</span>` : '';
+      bubble.innerHTML = hide ? '🎧 仔细听，点喇叭可重播…' : `${highlightKw(step.page.en, step.page.kw, false, isJp)}${rm}`;
     }
     return;
   }
@@ -1275,21 +1987,31 @@ $('#lBody').addEventListener('click', e => {
   if (e.target.closest('[data-say-zh]') && step.page) {
     // Also show Chinese if it was hidden so kid can read along
     $('#storyZh')?.classList.remove('hide');
-    speakClip(`zh_${step.page.id}`, step.page.zh, { lang: 'zh' });
+    speakClip(zhClipKey(step.page.id), step.page.zh, { lang: 'zh' });
     return;
   }
 
-  // Slow English button
+  // Kana hint button (listen to example word in kana_listen)
+  if (e.target.closest('[data-kana-hint]') && step.kana) {
+    speakClip(`jp_kw_k_${step.kana.id}`, step.kana.word, { lang: 'jp' });
+    return;
+  }
+
+  // Slow primary-language button
   if (e.target.closest('[data-slow]')) {
-    if (step.type === 'quiz') speakClip(`en_${step.quiz.id}`, step.quiz.q, { slow: true });
-    else if (step.page) speakClip(`en_${step.page.id}`, step.page.en, { slow: true });
+    if (step.type === 'kana_listen') speakClip(`jp_k_${step.kana.id}`, step.kana.h, { lang: 'jp', slow: true });
+    else if (step.type === 'kana_match') speakClip(`jp_kw_k_${step.kana.id}`, step.kana.word, { lang: 'jp', slow: true });
+    else if (step.type === 'quiz') speakClip(primaryClipKey(lesson.book, step.quiz.id), step.quiz.q, { lang, slow: true });
+    else if (step.page) speakClip(primaryClipKey(lesson.book, step.page.id), step.page.en, { lang, slow: true });
     return;
   }
 
-  // Normal English button or sentence bubble
+  // Normal primary-language button or sentence bubble
   if (e.target.closest('[data-say]')) {
-    if (step.type === 'quiz') speakClip(`en_${step.quiz.id}`, step.quiz.q);
-    else if (step.page) speakClip(`en_${step.page.id}`, step.page.en);
+    if (step.type === 'kana_listen') speakClip(`jp_k_${step.kana.id}`, step.kana.h, { lang: 'jp' });
+    else if (step.type === 'kana_match') speakClip(`jp_kw_k_${step.kana.id}`, step.kana.word, { lang: 'jp' });
+    else if (step.type === 'quiz') speakClip(primaryClipKey(lesson.book, step.quiz.id), step.quiz.q, { lang });
+    else if (step.page) speakClip(primaryClipKey(lesson.book, step.page.id), step.page.en, { lang });
   }
 });
 
@@ -1318,6 +2040,18 @@ $('#lQuit').addEventListener('click', () => {
     lesson = null;
     renderHome({ focusResume: true });
   };
+});
+
+$('#topLangSwitch')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-course]');
+  if (!btn) return;
+  const nextCourse = btn.dataset.course;
+  if (nextCourse && nextCourse !== state.course && COURSES[nextCourse]) {
+    state.course = nextCourse;
+    saveState();
+    playSfx('tap');
+    renderHome({ focusResume: false });
+  }
 });
 
 $('#hSettings').addEventListener('click', openSettings);
@@ -1357,8 +2091,11 @@ document.addEventListener('keydown', e => {
     if (!$('#lMain').disabled) $('#lMain').click();
   } else if (e.key === ' ') {
     e.preventDefault();
-    if (step.type === 'quiz') speakClip(`en_${step.quiz.id}`, step.quiz.q);
-    else if (step.page && step.type !== 'look') speakClip(`en_${step.page.id}`, step.page.en);
+    const lang = bookLang(lesson.book);
+    if (step.type === 'kana_listen') speakClip(`jp_k_${step.kana.id}`, step.kana.h, { lang: 'jp' });
+    else if (step.type === 'kana_match') speakClip(`jp_kw_k_${step.kana.id}`, step.kana.word, { lang: 'jp' });
+    else if (step.type === 'quiz') speakClip(primaryClipKey(lesson.book, step.quiz.id), step.quiz.q, { lang });
+    else if (step.page && step.type !== 'look') speakClip(primaryClipKey(lesson.book, step.page.id), step.page.en, { lang });
   }
 });
 
